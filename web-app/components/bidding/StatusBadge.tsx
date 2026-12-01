@@ -5,6 +5,7 @@ export default function StatusBadge({ status, isLarge }: StatusBadgeProps) {
     "Accepting Bids": "bg-success/10 text-success border-success/20",
     Awarded: "bg-primary/10 text-primary border-primary/20",
     Evaluation: "bg-pending/10 text-pending border-pending/20",
+    Closed: "bg-secondary text-secondary-foreground border-border",
   };
 
   return (

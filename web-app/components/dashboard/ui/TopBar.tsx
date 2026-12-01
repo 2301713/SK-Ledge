@@ -1,9 +1,9 @@
-import Image from "next/image";
 import { Command, Search } from "lucide-react";
-import { useAvatarUrl } from "@/lib/useAvatarUrl";
 
 interface TopBarProps {
-  userName: string;
+  // Retained so existing pages can keep passing the signed-in account; the
+  // identity block was removed from the dashboard header.
+  userName?: string;
   userEmail?: string;
   avatarUrl?: string;
   searchValue?: string;
@@ -13,20 +13,17 @@ interface TopBarProps {
 }
 
 export default function TopBar({
-  userName,
-  userEmail,
-  avatarUrl,
   searchValue,
   onSearchChange,
   hideSearch = false,
   className = "",
 }: TopBarProps) {
+  if (hideSearch) return null;
+
   const hasSearch = typeof onSearchChange === "function";
-  const resolvedAvatarUrl = useAvatarUrl(avatarUrl);
 
   return (
     <div className={`flex items-center gap-4 ${className}`}>
-      {!hideSearch && (
       <div className="relative w-full max-w-md flex-1">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary-foreground" />
         <input
@@ -40,33 +37,6 @@ export default function TopBar({
           <Command className="h-2.5 w-2.5" />
           F
         </span>
-      </div>
-      )}
-
-      <div className="ml-auto flex items-center gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-bold text-white">
-            {resolvedAvatarUrl ? (
-              <Image
-                src={resolvedAvatarUrl}
-                alt={userName}
-                width={40}
-                height={40}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              userName.charAt(0).toUpperCase()
-            )}
-          </div>
-          <div className="hidden sm:block">
-            <p className="text-sm font-semibold leading-tight text-primary-foreground">
-              {userName}
-            </p>
-            {userEmail && (
-              <p className="text-xs text-secondary-foreground">{userEmail}</p>
-            )}
-          </div>
-        </div>
       </div>
     </div>
   );

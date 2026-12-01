@@ -26,8 +26,8 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
   const otherHref = document === "terms" ? "/privacy" : "/terms";
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-300">
-      <header className="border-b border-white/8">
+    <div className="min-h-screen bg-background text-primary-foreground">
+      <header className="border-b border-border bg-primary/[0.03]">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-6 py-5">
           <Link href="/" className="flex items-center gap-2.5">
             <Image
@@ -36,7 +36,7 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
               height={30}
               alt="SK-Ledge Logo"
             />
-            <span className="text-base font-extrabold tracking-tight text-white">
+            <span className="text-base font-extrabold tracking-tight text-primary-foreground">
               SK-Ledge
             </span>
           </Link>
@@ -49,8 +49,8 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
                 aria-current={doc === document ? "page" : undefined}
                 className={`rounded-xl px-3 py-2 transition-colors ${
                   doc === document
-                    ? "bg-white/10 text-white"
-                    : "text-slate-400 hover:bg-white/8 hover:text-white"
+                    ? "bg-primary text-white shadow-sm"
+                    : "text-secondary-foreground hover:bg-primary/5 hover:text-primary"
                 }`}
               >
                 {LEGAL_CONTENT[doc].label}
@@ -63,30 +63,30 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
       <main className="mx-auto max-w-4xl px-6 py-12 sm:py-16">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition-colors hover:text-white"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-secondary-foreground transition-colors hover:text-primary"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to home
         </Link>
 
         <div className="mt-6 flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-tertiary/15">
-            <Icon className="h-6 w-6 text-tertiary" />
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
+            <Icon className="h-6 w-6 text-primary" />
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
               SK-Ledge Legal
             </p>
-            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            <h1 className="text-3xl font-extrabold tracking-tight text-primary-foreground sm:text-4xl">
               {content.title}
             </h1>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-secondary-foreground">
               Last updated {LAST_UPDATED}
             </p>
           </div>
         </div>
 
-        <p className="mt-6 max-w-2xl text-sm leading-relaxed text-slate-400">
+        <p className="mt-6 max-w-2xl text-sm leading-relaxed text-secondary-foreground">
           {content.summary}
         </p>
 
@@ -97,8 +97,8 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
               id={`section-${index + 1}`}
               className="scroll-mt-8"
             >
-              <h2 className="flex items-baseline gap-2.5 text-base font-bold text-white">
-                <span className="text-[11px] font-black tabular-nums text-tertiary">
+              <h2 className="flex items-baseline gap-2.5 text-base font-bold text-primary-foreground">
+                <span className="text-[11px] font-black tabular-nums text-primary">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 {section.title}
@@ -106,7 +106,7 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
               {section.paragraphs?.map((paragraph) => (
                 <p
                   key={paragraph}
-                  className="mt-2.5 text-sm leading-relaxed text-slate-400"
+                  className="mt-2.5 text-sm leading-relaxed text-secondary-foreground"
                 >
                   {paragraph}
                 </p>
@@ -116,11 +116,11 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
                   {section.bullets.map((bullet) => (
                     <li
                       key={bullet}
-                      className="flex gap-2.5 text-sm leading-relaxed text-slate-400"
+                      className="flex gap-2.5 text-sm leading-relaxed text-secondary-foreground"
                     >
                       <span
                         aria-hidden="true"
-                        className="mt-2 h-1 w-1 shrink-0 rounded-full bg-tertiary"
+                        className="mt-2 h-1 w-1 shrink-0 rounded-full bg-primary"
                       />
                       {bullet}
                     </li>
@@ -131,27 +131,27 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
           ))}
         </div>
 
-        <div className="mt-12 rounded-2xl border border-white/8 bg-slate-900/60 p-5">
-          <p className="flex items-center gap-2 text-sm font-semibold text-white">
-            <Mail className="h-4 w-4 text-tertiary" />
+        <div className="mt-12 rounded-2xl border border-border bg-secondary/40 p-5">
+          <p className="flex items-center gap-2 text-sm font-semibold text-primary-foreground">
+            <Mail className="h-4 w-4 text-primary" />
             Questions about this document?
           </p>
-          <p className="mt-2 text-sm leading-relaxed text-slate-400">
+          <p className="mt-2 text-sm leading-relaxed text-secondary-foreground">
             Email{" "}
             <a
               href="mailto:2301713@ub.edu.ph"
-              className="text-slate-300 underline decoration-tertiary/40 underline-offset-2 transition-colors hover:text-white"
+              className="text-primary underline decoration-primary/40 underline-offset-2 transition-colors hover:text-primary/80"
             >
               2301713@ub.edu.ph
             </a>{" "}
             or write to SK-Ledge, Corner Dona Aurelia, Batangas City, 4200
             Batangas, Philippines.
           </p>
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-secondary-foreground">
             You may also want to read our{" "}
             <Link
               href={otherHref}
-              className="font-semibold text-slate-300 underline decoration-tertiary/40 underline-offset-2 transition-colors hover:text-white"
+              className="font-semibold text-primary underline decoration-primary/40 underline-offset-2 transition-colors hover:text-primary/80"
             >
               {other.label}
             </Link>
@@ -160,19 +160,19 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
         </div>
       </main>
 
-      <footer className="border-t border-white/8">
-        <div className="mx-auto flex max-w-4xl flex-col gap-3 px-6 py-8 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+      <footer className="border-t border-border bg-primary/[0.03]">
+        <div className="mx-auto flex max-w-4xl flex-col gap-3 px-6 py-8 text-xs text-secondary-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>
             &copy; {new Date().getFullYear()} SK-Ledge. All rights reserved.
           </p>
           <nav className="flex items-center gap-4">
-            <Link href="/terms" className="transition-colors hover:text-white">
+            <Link href="/terms" className="transition-colors hover:text-primary">
               Terms of Service
             </Link>
-            <Link href="/privacy" className="transition-colors hover:text-white">
+            <Link href="/privacy" className="transition-colors hover:text-primary">
               Privacy Policy
             </Link>
-            <Link href="/login" className="transition-colors hover:text-white">
+            <Link href="/login" className="transition-colors hover:text-primary">
               Sign in
             </Link>
           </nav>

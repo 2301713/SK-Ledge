@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import StatusBadge from "./StatusBadge";
 import Select from "@/components/ui/Select";
+import { projectDisplayStatus } from "@/lib/projectApproval";
 
 const PAGE_SIZE = 10;
 
@@ -26,6 +27,7 @@ export interface Project {
   amount?: number | string;
   status?: string;
   is_open_for_bidding?: boolean;
+  bid_deadline?: string | null;
   transaction_hash?: string;
   tx_hash?: string;
   award_tx_hash?: string;
@@ -238,13 +240,7 @@ export default function ProjectRegistry({
 
                         {/* Status */}
                         <td className="px-6 py-4 text-center">
-                          <StatusBadge
-                            status={
-                              p.status === "Approved" && p.is_open_for_bidding
-                                ? "Open for Bidding"
-                                : p.status || "Proposed"
-                            }
-                          />
+                          <StatusBadge status={projectDisplayStatus(p)} />
                         </td>
 
                         {/* Etherscan Verification */}

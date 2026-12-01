@@ -14,9 +14,9 @@ import { useAuthStore } from "@/lib/useAuthStore";
 import { sumBarangayCentavos } from "@/lib/spending";
 import { CONTRACT_ADDRESS, SK_LEDGE_ABI } from "@/lib/contractConfig";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
+import { projectDisplayStatus } from "@/lib/projectApproval";
 import { useReadContract } from "wagmi";
 import {
-  Plus,
   ChevronRight,
   CheckCircle2,
   Clock,
@@ -26,7 +26,6 @@ import {
   TrendingUp,
   Wallet,
   CircleAlert,
-  FileText,
   Gauge,
 } from "lucide-react";
 
@@ -248,26 +247,6 @@ export default function SKDashboard() {
           eyebrow={`Barangay ${currentUser.barangay}`}
           title={`Welcome back, ${currentUser.full_name.split(" ")[0]}!`}
           subtitle={`${today} · ${pendingCount} project(s) awaiting official approval and ${approvedCount} approved or beyond.`}
-          actions={
-            <>
-              {currentUser.role_type === "SK_Chairperson" && (
-                <button
-                  onClick={() => router.push("/sk_dashboard/projects")}
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgba(1,56,168,0.5)] transition hover:bg-primary/90"
-                >
-                  <Plus className="h-4 w-4" />
-                  Propose New Project
-                </button>
-              )}
-              <button
-                onClick={() => router.push("/sk_dashboard/reports")}
-                className="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-secondary"
-              >
-                <FileText className="h-4 w-4" />
-                View Ledger
-              </button>
-            </>
-          }
         />
 
         {/* STAT ROW */}
@@ -346,18 +325,11 @@ export default function SKDashboard() {
                   spending is currently uncapped.
                 </p>
               </div>
-              {currentUser.role_type === "SK_Treasurer" ? (
-                <button
-                  onClick={() => router.push("/sk_dashboard/ceiling")}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white transition hover:bg-primary/90"
-                >
-                  Set a ceiling <ChevronRight className="h-4 w-4" />
-                </button>
-              ) : (
-                <p className="shrink-0 text-xs font-semibold text-secondary-foreground">
-                  Budget ceilings are set by your SK Treasurer.
-                </p>
-              )}
+              <p className="shrink-0 text-xs font-semibold text-secondary-foreground">
+                {currentUser.role_type === "SK_Treasurer"
+                  ? "Set the ceiling from the Ceilings page."
+                  : "Budget ceilings are set by your SK Treasurer."}
+              </p>
             </div>
           ) : (
             <div className="space-y-5">
@@ -433,16 +405,6 @@ export default function SKDashboard() {
             eyebrow="Ledger"
             title="Active Proposals"
             subtitle="Recent entries in the ledger"
-            action={
-              currentUser.role_type === "SK_Chairperson" ? (
-                <button
-                  onClick={() => router.push("/sk_dashboard/projects")}
-                  className="inline-flex items-center gap-1 rounded-xl bg-secondary px-4 py-2 text-xs font-bold uppercase tracking-widest text-primary transition hover:bg-secondary-foreground/10"
-                >
-                  View All <ChevronRight className="h-4 w-4" />
-                </button>
-              ) : null
-            }
           />
 
           <div className="space-y-4">
@@ -476,25 +438,35 @@ export default function SKDashboard() {
                 </div>
 
                 <div className="md:w-1/4">
-                  <span
-                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[10px] font-bold uppercase tracking-widest ${
-                      ["Approved", "Open for Bidding", "Awarded", "Completed"].includes(
-                        p.status,
-                      )
-                        ? "bg-success/10 text-success"
-                        : p.status === "Proposed" || p.status === "Pending"
-                          ? "bg-pending/10 text-pending"
-                          : "bg-danger/10 text-danger"
-                    }`}
-                  >
-                    {["Approved", "Open for Bidding", "Awarded", "Completed"].includes(
-                      p.status,
-                    ) && <CheckCircle2 className="h-3.5 w-3.5" />}
-                    {(p.status === "Proposed" || p.status === "Pending") && (
-                      <Clock className="h-3.5 w-3.5" />
-                    )}
-                    {p.status}
-                  </span>
+                  {(() => {
+                    const displayStatus = projectDisplayStatus(p);
+                    const isActive = [
+                      "Approved",
+                      "Open for Bidding",
+                      "Awarded",
+                      "Completed",
+                    ].includes(displayStatus);
+                    const isPending =
+                      displayStatus === "Proposed" || displayStatus === "Pending";
+
+                    return (
+                      <span
+                        className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[10px] font-bold uppercase tracking-widest ${
+                          isActive
+                            ? "bg-success/10 text-success"
+                            : isPending
+                              ? "bg-pending/10 text-pending"
+                              : displayStatus === "Closed"
+                                ? "bg-secondary text-secondary-foreground"
+                                : "bg-danger/10 text-danger"
+                        }`}
+                      >
+                        {isActive && <CheckCircle2 className="h-3.5 w-3.5" />}
+                        {isPending && <Clock className="h-3.5 w-3.5" />}
+                        {displayStatus}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <div className="text-left md:text-right md:w-1/4">

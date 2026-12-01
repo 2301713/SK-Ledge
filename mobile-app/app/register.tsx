@@ -136,7 +136,7 @@ export default function RegisterPage() {
           <Animated.View entering={FadeIn.duration(400)}>
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center gap-2.5">
-                <View className="h-10 w-10 items-center justify-center rounded-xl border border-border bg-white">
+                <View className="h-10 w-10 items-center justify-center">
                   <Image
                     source={require("../assets/images/skledge-logo.png")}
                     style={{ width: 28, height: 28 }}

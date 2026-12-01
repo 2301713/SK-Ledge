@@ -57,9 +57,12 @@ export function mergeCategoryNames(
   return merged;
 }
 
+/**
+ * Reads the admin-managed catalog. The built-in names are seeded into the
+ * table on the first admin visit, so administrators can delete them too; the
+ * constants above only act as a fallback while the table is still empty.
+ */
 export async function fetchCategories(kind: CategoryKind): Promise<string[]> {
-  const defaults = defaultsForCategoryKind(kind);
-
   const { data, error } = await supabase
     .from("categories")
     .select("name")
@@ -68,11 +71,42 @@ export async function fetchCategories(kind: CategoryKind): Promise<string[]> {
 
   if (error) {
     console.error(`Failed to load ${kind} categories:`, error.message);
-    return defaults;
+    return defaultsForCategoryKind(kind);
   }
 
-  return mergeCategoryNames(
-    defaults,
-    (data ?? []).map((row: { name: string | null }) => row.name ?? ""),
+  const names = (data ?? []).map((row: { name: string | null }) => row.name ?? "");
+  return names.length > 0
+    ? mergeCategoryNames([], names)
+    : defaultsForCategoryKind(kind);
+}
+
+/**
+ * Seeds the built-in catalog for a kind that has none of the defaults yet.
+ * Once a kind has defaults in the table they are ordinary rows, so deleting
+ * one sticks instead of being re-added on the next page load.
+ */
+export async function seedDefaultCategories(
+  kind: CategoryKind,
+  existingNames: readonly string[],
+): Promise<ManagedCategory[]> {
+  const existing = new Set(
+    existingNames.map((name) => name.trim().toLowerCase()),
   );
+  const defaults = defaultsForCategoryKind(kind);
+
+  if (defaults.some((name) => existing.has(name.toLowerCase()))) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from("categories")
+    .insert(defaults.map((name) => ({ name, kind })))
+    .select("id, name, kind, created_at");
+
+  if (error) {
+    console.error(`Failed to seed ${kind} categories:`, error.message);
+    return [];
+  }
+
+  return (data ?? []) as ManagedCategory[];
 }

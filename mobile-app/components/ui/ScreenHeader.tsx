@@ -25,7 +25,7 @@ export default function ScreenHeader({
 
       {brand ? (
         <View className="mb-5 flex-row items-center gap-2.5">
-          <View className="h-9 w-9 items-center justify-center rounded-xl border border-border bg-white">
+          <View className="h-9 w-9 items-center justify-center">
             <Image
               source={require("../../assets/images/skledge-logo.png")}
               style={{ width: 24, height: 24 }}

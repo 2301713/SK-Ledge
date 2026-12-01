@@ -11,18 +11,11 @@ import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/lib/useAuthStore";
 import { useToast } from "@/lib/useToast";
 import {
-  mergeCategoryNames,
-  defaultsForCategoryKind,
+  seedDefaultCategories,
   type CategoryKind,
+  type ManagedCategory,
 } from "@/lib/categories";
 import { Layers, Loader2, Plus, Tag, Trash2 } from "lucide-react";
-
-interface CategoryRow {
-  id: string;
-  name: string;
-  kind: CategoryKind;
-  created_at: string;
-}
 
 const SECTIONS: {
   kind: CategoryKind;
@@ -57,7 +50,7 @@ export default function AdminCategoriesPage() {
     setUserProfile,
   } = useAuthStore();
 
-  const [rows, setRows] = useState<CategoryRow[]>([]);
+  const [rows, setRows] = useState<ManagedCategory[]>([]);
   const [drafts, setDrafts] = useState<Record<CategoryKind, string>>({
     project: "",
     expense: "",
@@ -116,7 +109,22 @@ export default function AdminCategoriesPage() {
           .order("created_at", { ascending: true });
 
         if (categoriesError) throw categoriesError;
-        setRows((categoryRows ?? []) as CategoryRow[]);
+
+        const loaded = (categoryRows ?? []) as ManagedCategory[];
+        // Move the built-in catalog into the table once so every category,
+        // including the former defaults, can be removed by an administrator.
+        const seeded = await Promise.all(
+          SECTIONS.map((section) =>
+            seedDefaultCategories(
+              section.kind,
+              loaded
+                .filter((row) => row.kind === section.kind)
+                .map((row) => row.name),
+            ),
+          ),
+        );
+
+        setRows([...loaded, ...seeded.flat()]);
       } catch (error) {
         console.error("Failed to load categories", error);
         toast.error("Could not load the category catalog.");
@@ -134,8 +142,10 @@ export default function AdminCategoriesPage() {
   const addedFor = (kind: CategoryKind) =>
     rows.filter((row) => row.kind === kind).map((row) => row.name);
 
-  const optionsFor = (kind: CategoryKind) =>
-    mergeCategoryNames(defaultsForCategoryKind(kind), addedFor(kind));
+  const rowsFor = (kind: CategoryKind) =>
+    rows
+      .filter((row) => row.kind === kind)
+      .sort((a, b) => a.name.localeCompare(b.name));
 
   const handleAdd = async (kind: CategoryKind) => {
     const name = drafts[kind].trim();
@@ -144,7 +154,7 @@ export default function AdminCategoriesPage() {
       return;
     }
 
-    if (optionsFor(kind).some((option) => option.toLowerCase() === name.toLowerCase())) {
+    if (addedFor(kind).some((option) => option.toLowerCase() === name.toLowerCase())) {
       toast.error(`"${name}" already exists in this list.`);
       return;
     }
@@ -159,7 +169,7 @@ export default function AdminCategoriesPage() {
 
       if (error) throw error;
 
-      setRows((prev) => [...prev, data as CategoryRow]);
+      setRows((prev) => [...prev, data as ManagedCategory]);
       setDrafts((prev) => ({ ...prev, [kind]: "" }));
       toast.success(`"${name}" added. It is now available system-wide.`);
     } catch (error) {
@@ -172,7 +182,7 @@ export default function AdminCategoriesPage() {
     }
   };
 
-  const handleRemove = async (row: CategoryRow) => {
+  const handleRemove = async (row: ManagedCategory) => {
     setRemovingId(row.id);
     try {
       const { error } = await supabase
@@ -214,7 +224,7 @@ export default function AdminCategoriesPage() {
         <PageHeader
           eyebrow="Admin Dashboard"
           title="Category Catalog"
-          subtitle="Add project proposal and expense categories. Everything you add here is used across all barangays."
+          subtitle="Add or remove project proposal and expense categories. Everything listed here is used across all barangays."
         />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
@@ -227,6 +237,7 @@ export default function AdminCategoriesPage() {
                 title={section.title}
                 subtitle={section.subtitle}
               />
+
 
               <div className="flex flex-col gap-3 sm:flex-row">
                 <input
@@ -263,16 +274,14 @@ export default function AdminCategoriesPage() {
               </div>
 
               <div className="mt-4 space-y-2">
-                {optionsFor(section.kind).map((name) => {
-                  const row = rows.find(
-                    (item) =>
-                      item.kind === section.kind &&
-                      item.name.toLowerCase() === name.toLowerCase(),
-                  );
-
-                  return (
+                {rowsFor(section.kind).length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-border bg-secondary/20 px-3 py-6 text-center text-xs font-semibold text-secondary-foreground">
+                    No categories in this list yet.
+                  </p>
+                ) : (
+                  rowsFor(section.kind).map((row) => (
                     <div
-                      key={`${section.kind}-${name}`}
+                      key={`${section.kind}-${row.id}`}
                       className="flex items-center gap-3 rounded-xl border border-border bg-secondary/30 px-3 py-2.5"
                     >
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-primary">
@@ -283,30 +292,24 @@ export default function AdminCategoriesPage() {
                         )}
                       </span>
                       <span className="flex-1 truncate text-sm font-semibold text-primary-foreground">
-                        {name}
+                        {row.name}
                       </span>
-                      {row ? (
-                        <button
-                          type="button"
-                          onClick={() => void handleRemove(row)}
-                          disabled={removingId === row.id}
-                          className="rounded-lg p-1.5 text-secondary-foreground transition hover:bg-danger/10 hover:text-danger disabled:opacity-50"
-                          aria-label={`Remove ${name}`}
-                        >
-                          {removingId === row.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-4 w-4" />
-                          )}
-                        </button>
-                      ) : (
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground/60">
-                          Default
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleRemove(row)}
+                        disabled={removingId === row.id}
+                        className="rounded-lg p-1.5 text-secondary-foreground transition hover:bg-danger/10 hover:text-danger disabled:opacity-50"
+                        aria-label={`Remove ${row.name}`}
+                      >
+                        {removingId === row.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
+                      </button>
                     </div>
-                  );
-                })}
+                  ))
+                )}
               </div>
             </Card>
           ))}

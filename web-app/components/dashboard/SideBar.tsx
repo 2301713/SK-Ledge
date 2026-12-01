@@ -208,6 +208,54 @@ const ROLE_LINKS: Record<
   ],
 };
 
+/** Sidebar sections; each link keeps its own group so related pages sit together. */
+const LINK_GROUP: Record<string, string> = {
+  id_1: "Main",
+  id_8: "Main",
+  id_15: "Main",
+  id_24: "Main",
+  id_27: "Main",
+  id_2: "Projects",
+  id_3: "Projects",
+  id_10: "Finance",
+  id_33: "Finance",
+  id_31: "Finance",
+  id_11: "Finance",
+  id_16: "Audit",
+  id_17: "Audit",
+  id_36: "Audit",
+  id_5: "Records",
+  id_6: "Records",
+  id_12: "Records",
+  id_13: "Records",
+  id_25: "Reports",
+  id_7: "Account",
+  id_14: "Account",
+  id_19: "Account",
+  id_26: "Account",
+  id_28: "Administration",
+  id_34: "Administration",
+  id_35: "Administration",
+};
+
+type NavLink = (typeof ROLE_LINKS)[string][number];
+
+function groupNavLinks(navLinks: NavLink[]): { label: string; links: NavLink[] }[] {
+  const groups: { label: string; links: NavLink[] }[] = [];
+
+  for (const link of navLinks) {
+    const label = LINK_GROUP[link.id] ?? "Menu";
+    const existing = groups.find((group) => group.label === label);
+    if (existing) {
+      existing.links.push(link);
+    } else {
+      groups.push({ label, links: [link] });
+    }
+  }
+
+  return groups;
+}
+
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <p className="hidden px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-secondary-foreground lg:block">
@@ -234,6 +282,7 @@ export default function Sidebar({
   const resolvedAvatarUrl = useAvatarUrl(avatarUrl);
 
   const navLinks = ROLE_LINKS[roleType] || [];
+  const navGroups = groupNavLinks(navLinks);
   const currentLink = navLinks
     .filter(
       (link) =>
@@ -311,43 +360,49 @@ export default function Sidebar({
 
         {/* MENU */}
         <nav className="no-scrollbar flex-1 overflow-y-auto">
-          <SectionLabel>Menu</SectionLabel>
           {navLinks.length > 0 ? (
-            <div className="space-y-1">
-              {navLinks.map((link) => {
-                const isActive = pathname === link.href;
-                const Icon = link.icon;
-                return (
-                  <Link
-                    key={link.id}
-                    href={link.href}
-                    title={link.label}
-                    className={`group relative flex items-center justify-center gap-3 rounded-2xl px-2 py-2.5 transition-all lg:justify-start lg:px-3 ${
-                      isActive ? "bg-primary/5" : "hover:bg-secondary"
-                    }`}
-                  >
-                    {isActive && (
-                      <span className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-primary" />
-                    )}
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                        isActive
-                          ? "bg-primary text-white shadow-[0_4px_12px_-4px_rgba(1,56,168,0.5)]"
-                          : "bg-secondary text-secondary-foreground group-hover:text-primary"
-                      }`}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <span
-                      className={`hidden text-sm font-semibold lg:inline ${
-                        isActive ? "text-primary" : "text-primary-foreground"
-                      }`}
-                    >
-                      {link.label}
-                    </span>
-                  </Link>
-                );
-              })}
+            <div className="space-y-4">
+              {navGroups.map((group) => (
+                <div key={group.label}>
+                  <SectionLabel>{group.label}</SectionLabel>
+                  <div className="space-y-1">
+                    {group.links.map((link) => {
+                      const isActive = pathname === link.href;
+                      const Icon = link.icon;
+                      return (
+                        <Link
+                          key={link.id}
+                          href={link.href}
+                          title={link.label}
+                          className={`group relative flex items-center justify-center gap-3 rounded-2xl px-2 py-2.5 transition-all lg:justify-start lg:px-3 ${
+                            isActive ? "bg-primary/5" : "hover:bg-secondary"
+                          }`}
+                        >
+                          {isActive && (
+                            <span className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-primary" />
+                          )}
+                          <span
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                              isActive
+                                ? "bg-primary text-white shadow-[0_4px_12px_-4px_rgba(1,56,168,0.5)]"
+                                : "bg-secondary text-secondary-foreground group-hover:text-primary"
+                            }`}
+                          >
+                            <Icon className="h-5 w-5" />
+                          </span>
+                          <span
+                            className={`hidden text-sm font-semibold lg:inline ${
+                              isActive ? "text-primary" : "text-primary-foreground"
+                            }`}
+                          >
+                            {link.label}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           ) : (
             <p className="px-3 text-xs text-secondary-foreground">
@@ -446,37 +501,45 @@ export default function Sidebar({
             </header>
 
             <nav className="no-scrollbar flex-1 overflow-y-auto px-3 py-4">
-              <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-secondary-foreground">
-                Menu
-              </p>
-              <div className="space-y-1">
-                {navLinks.map((link) => {
-                  const isActive = pathname === link.href;
-                  const Icon = link.icon;
-                  return (
-                    <Link
-                      key={link.id}
-                      href={link.href}
-                      onClick={() => setShowNav(false)}
-                      className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-all ${
-                        isActive
-                          ? "bg-primary/5 text-primary"
-                          : "text-primary-foreground hover:bg-secondary"
-                      }`}
-                    >
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                          isActive
-                            ? "bg-primary text-white shadow-[0_4px_12px_-4px_rgba(1,56,168,0.5)]"
-                            : "bg-secondary text-secondary-foreground"
-                        }`}
-                      >
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="text-sm font-semibold">{link.label}</span>
-                    </Link>
-                  );
-                })}
+              <div className="space-y-4">
+                {navGroups.map((group) => (
+                  <div key={group.label}>
+                    <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-secondary-foreground">
+                      {group.label}
+                    </p>
+                    <div className="space-y-1">
+                      {group.links.map((link) => {
+                        const isActive = pathname === link.href;
+                        const Icon = link.icon;
+                        return (
+                          <Link
+                            key={link.id}
+                            href={link.href}
+                            onClick={() => setShowNav(false)}
+                            className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-all ${
+                              isActive
+                                ? "bg-primary/5 text-primary"
+                                : "text-primary-foreground hover:bg-secondary"
+                            }`}
+                          >
+                            <span
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                                isActive
+                                  ? "bg-primary text-white shadow-[0_4px_12px_-4px_rgba(1,56,168,0.5)]"
+                                  : "bg-secondary text-secondary-foreground"
+                              }`}
+                            >
+                              <Icon className="h-5 w-5" />
+                            </span>
+                            <span className="text-sm font-semibold">
+                              {link.label}
+                            </span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             </nav>
 

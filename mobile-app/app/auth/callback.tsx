@@ -91,7 +91,7 @@ export default function GoogleCallbackScreen() {
         <DotGrid color="#0138A8" opacity={0.05} rows={20} />
 
         <View className="w-full max-w-md rounded-3xl border border-border bg-white p-7">
-          <View className="mb-5 h-14 w-14 items-center justify-center rounded-2xl border border-border bg-white">
+          <View className="mb-5 h-14 w-14 items-center justify-center">
             <Image
               source={require("../../assets/images/skledge-logo.png")}
               style={{ width: 34, height: 34 }}

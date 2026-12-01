@@ -441,24 +441,6 @@ export default function COADashboard() {
           eyebrow="Commission on Audit"
           title="Audit Overview"
           subtitle={`${today} · ${pendingApprovalCount} pending confirmations and ${pendingDisbursementCount} pending disbursements across municipal jurisdictions.`}
-          actions={
-            <>
-              <button
-                onClick={() => router.push("/coa_dashboard/approvals")}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgba(1,56,168,0.5)] transition hover:bg-primary/90"
-              >
-                <CheckSquare className="h-4 w-4" />
-                Review Confirmations
-              </button>
-              <button
-                onClick={() => router.push("/coa_dashboard/disbursements")}
-                className="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-secondary"
-              >
-                <FileText className="h-4 w-4" />
-                Review Disbursements
-              </button>
-            </>
-          }
         />
 
         {/* STAT ROW */}

@@ -59,17 +59,25 @@ const formatDate = (value: string | null): string => {
 };
 
 const toBiddingProject = (row: ProjectRow): BiddingProject => {
+  const deadlineTime = row.bid_deadline
+    ? new Date(row.bid_deadline).getTime()
+    : Number.NaN;
+  // Only Approved projects reach this board. Once the deadline passes the
+  // solicitation closes on its own instead of accepting bids forever.
+  const deadlinePassed =
+    !Number.isNaN(deadlineTime) && deadlineTime <= Date.now();
+
   const status =
     row.status === "Awarded"
       ? "Awarded"
       : row.status === "Evaluation"
         ? "Evaluation"
-        : "Accepting Bids";
-  // Only Approved projects reach this board, so any other status is already
-  // excluded by the query and would not be publicly biddable.
-  const daysLeft = row.bid_deadline
-    ? Math.ceil((new Date(row.bid_deadline).getTime() - Date.now()) / DAY_MS)
-    : 0;
+        : deadlinePassed
+          ? "Closed"
+          : "Accepting Bids";
+  const daysLeft = Number.isNaN(deadlineTime)
+    ? 0
+    : Math.ceil((deadlineTime - Date.now()) / DAY_MS);
 
   return {
     id: row.id,

@@ -17,7 +17,6 @@ import {
 } from "@/components/dashboard/ui/chartColors";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/lib/useAuthStore";
-import { downloadTablePdf } from "@/lib/reportPdf";
 import React from "react";
 import {
   AlertCircle,
@@ -25,7 +24,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Download,
   TrendingDown,
   TrendingUp,
   Users,
@@ -234,35 +232,6 @@ export default function AdminDashboardPage() {
   const pct = (numerator: number, denominator: number) =>
     denominator > 0 ? Math.round((numerator / denominator) * 100) : 0;
 
-  const exportDirectory = () => {
-    downloadTablePdf({
-      fileName: `sk-ledge-approved-accounts-${new Date()
-        .toISOString()
-        .slice(0, 10)}.pdf`,
-      title: "SK-Ledge Approved Accounts",
-      subtitle: [
-        `Generated: ${new Date().toLocaleString("en-PH", {
-          timeZone: "Asia/Manila",
-          dateStyle: "long",
-          timeStyle: "short",
-        })}`,
-        `Accounts listed: ${approvedAccounts.length}`,
-        "Scope: approved accounts, administrators excluded",
-      ],
-      head: ["Name", "Username", "Role", "Barangay", "Email"],
-      rows: approvedAccounts.map((account) => [
-        account.full_name || "—",
-        account.username || "—",
-        (account.role_type || "—").replace("_", " "),
-        account.barangay || "—",
-        account.email || "—",
-      ]),
-      notes: [
-        "Generated locally from the SK-Ledge account directory. Administrator accounts are excluded because they operate the platform rather than transact on it.",
-      ],
-    });
-  };
-
   if (isLoading) return <LogoLoader />;
 
   return (
@@ -287,15 +256,6 @@ export default function AdminDashboardPage() {
           eyebrow="Admin Dashboard"
           title="System Overview"
           subtitle="Manage user accounts, approvals, and access across the SK-Ledge platform."
-          actions={
-            <button
-              onClick={exportDirectory}
-              className="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-secondary"
-            >
-              <Download className="h-4 w-4" />
-              Export Data
-            </button>
-          }
         />
 
         {/* STAT ROW */}

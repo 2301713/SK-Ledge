@@ -3,6 +3,7 @@ export const PROJECT_STATUS = {
   approved: "Approved",
   rejected: "Rejected",
   openForBidding: "Open for Bidding",
+  closed: "Closed",
   awarded: "Awarded",
   completed: "Completed",
 } as const;
@@ -84,13 +85,29 @@ export const isAcceptingBids = (
   now: number = Date.now(),
 ) => biddingAvailability(project, now).allowed;
 
+const hasPassedDeadline = (
+  project: ProjectBiddingFields,
+  now: number = Date.now(),
+) => {
+  if (!project.bid_deadline) return false;
+  const deadline = Date.parse(project.bid_deadline);
+  return !Number.isNaN(deadline) && deadline <= now;
+};
+
 /**
  * Lifecycle label for badges. Approval is stored as Approved; publication adds
- * the Open for Bidding label without changing the recorded approval.
+ * the Open for Bidding label without changing the recorded approval. Once the
+ * bidding deadline passes the board closes on its own, so the label becomes
+ * Closed without a background job rewriting the project row.
  */
-export const projectDisplayStatus = (project: ProjectBiddingFields) => {
+export const projectDisplayStatus = (
+  project: ProjectBiddingFields,
+  now: number = Date.now(),
+) => {
   if (isProjectApproved(project) && project.is_open_for_bidding === true) {
-    return PROJECT_STATUS.openForBidding;
+    return hasPassedDeadline(project, now)
+      ? PROJECT_STATUS.closed
+      : PROJECT_STATUS.openForBidding;
   }
   return project.status?.trim() || PROJECT_STATUS.proposed;
 };

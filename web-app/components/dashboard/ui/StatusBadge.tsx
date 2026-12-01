@@ -9,6 +9,7 @@ const STATUS_MAP: Record<
     dot: "bg-information",
     label: "Open for Bidding",
   },
+  closed: { pill: "bg-secondary text-secondary-foreground", dot: "bg-secondary-foreground", label: "Closed" },
   awarded: { pill: "bg-ongoing/10 text-ongoing", dot: "bg-ongoing", label: "Awarded" },
   completed: { pill: "bg-success/10 text-success", dot: "bg-success", label: "Completed" },
   rejected: { pill: "bg-danger/10 text-danger", dot: "bg-danger", label: "Rejected" },

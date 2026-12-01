@@ -30,16 +30,14 @@ export default function LogoLoader() {
             aria-hidden
             className="absolute inset-0 -z-10 rounded-[30px] bg-primary/15 blur-xl"
           />
-          <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-[28px] border border-border bg-white p-3 shadow-[0_18px_40px_-20px_rgba(1,56,168,0.5)]">
-            <Image
-              src="/skledge-logo.png"
-              alt="SK-Ledge logo"
-              width={96}
-              height={96}
-              className="h-full w-full object-contain"
-              priority
-            />
-          </div>
+          <Image
+            src="/skledge-logo.png"
+            alt="SK-Ledge logo"
+            width={96}
+            height={96}
+            className="h-24 w-24 object-contain drop-shadow-[0_18px_30px_rgba(1,56,168,0.28)]"
+            priority
+          />
 
           {/* SESSION DOT */}
           <span className="absolute -right-1 -top-1 flex h-4 w-4">

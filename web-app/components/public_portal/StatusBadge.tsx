@@ -6,6 +6,7 @@ export default function StatusBadge({ status }: { status: string }) {
     Proposed: "bg-pending/10 text-pending border-pending/20",
     Approved: "bg-primary/10 text-primary border-primary/20",
     "Open for Bidding": "bg-success/10 text-success border-success/20",
+    Closed: "bg-secondary text-secondary-foreground border-border",
     Awarded: "bg-ongoing/10 text-ongoing border-ongoing/20",
     Rejected: "bg-danger/10 text-danger border-danger/20",
   };
@@ -17,6 +18,7 @@ export default function StatusBadge({ status }: { status: string }) {
     Proposed: "Proposed",
     Approved: "Approved",
     "Open for Bidding": "Open for Bidding",
+    Closed: "Closed",
     Awarded: "Awarded",
     Rejected: "Rejected",
   };

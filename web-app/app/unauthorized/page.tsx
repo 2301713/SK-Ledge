@@ -94,16 +94,14 @@ export default async function UnauthorizedPage({
               aria-hidden
               className="absolute inset-0 -z-10 rounded-[22px] bg-primary/15 blur-lg"
             />
-            <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-border bg-white p-2 shadow-[0_14px_30px_-18px_rgba(1,56,168,0.55)]">
-              <Image
-                src="/skledge-logo.png"
-                alt="SK-Ledge logo"
-                width={56}
-                height={56}
-                className="h-full w-full object-contain"
-                priority
-              />
-            </div>
+            <Image
+              src="/skledge-logo.png"
+              alt="SK-Ledge logo"
+              width={56}
+              height={56}
+              className="h-14 w-14 object-contain drop-shadow-[0_14px_24px_rgba(1,56,168,0.28)]"
+              priority
+            />
             <span className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-quaternary text-white">
               <LockKeyhole className="h-3 w-3" strokeWidth={2.5} />
             </span>

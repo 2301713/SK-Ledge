@@ -19,7 +19,17 @@ import {
   BATANGAS_DISTRICT_NUMBERS,
   districtForMunicipality,
 } from "@/lib/batangasDistricts";
-import { Building2, Loader2, MapPin, Plus, Trash2 } from "lucide-react";
+import {
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  MapPin,
+  Plus,
+  Trash2,
+} from "lucide-react";
+
+const PAGE_SIZE = 10;
 
 interface BarangayRow {
   id: number;
@@ -56,6 +66,7 @@ export default function AdminBarangaysPage() {
   const [district, setDistrict] = useState("");
   const [districtFilter, setDistrictFilter] = useState<"all" | number>("all");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [isSaving, setIsSaving] = useState(false);
   const [removingId, setRemovingId] = useState<number | null>(null);
   const authAttemptedRef = useRef(false);
@@ -167,6 +178,13 @@ export default function AdminBarangaysPage() {
       return matchesDistrict && matchesSearch;
     });
   }, [allBarangays, districtFilter, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleRows = filteredRows.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
 
   const handleMunicipalityChange = (value: string) => {
     setMunicipality(value);
@@ -365,11 +383,14 @@ export default function AdminBarangaysPage() {
           />
 
           <div className="mb-4">
-            <input
-              type="text"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search barangay or municipality…"
+                          <input
+                type="text"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search barangay or municipality…"
               className="w-full rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-primary-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 md:max-w-sm"
             />
           </div>
@@ -377,7 +398,10 @@ export default function AdminBarangaysPage() {
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setDistrictFilter("all")}
+              onClick={() => {
+                setDistrictFilter("all");
+                setPage(1);
+              }}
               className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-widest transition ${
                 districtFilter === "all"
                   ? "bg-primary text-white shadow-sm"
@@ -390,7 +414,10 @@ export default function AdminBarangaysPage() {
               <button
                 key={number}
                 type="button"
-                onClick={() => setDistrictFilter(number)}
+                onClick={() => {
+                  setDistrictFilter(number);
+                  setPage(1);
+                }}
                 className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-widest transition ${
                   districtFilter === number
                     ? "bg-primary text-white shadow-sm"
@@ -414,7 +441,7 @@ export default function AdminBarangaysPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredRows.map((row) => (
+                {visibleRows.map((row) => (
                   <tr
                     key={row.key}
                     className="transition-colors hover:bg-secondary/50"
@@ -486,6 +513,38 @@ export default function AdminBarangaysPage() {
               </div>
             )}
           </div>
+
+          {filteredRows.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+              <p className="text-[11px] font-semibold text-secondary-foreground">
+                Showing {(currentPage - 1) * PAGE_SIZE + 1}-
+                {Math.min(currentPage * PAGE_SIZE, filteredRows.length)} of{" "}
+                {filteredRows.length} · Page {currentPage} of {totalPages}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPage(Math.max(1, currentPage - 1))}
+                  disabled={currentPage <= 1}
+                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-bold text-primary-foreground transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPage(Math.min(totalPages, currentPage + 1))
+                  }
+                  disabled={currentPage >= totalPages}
+                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-bold text-primary-foreground transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </Card>
       </main>
     </div>
