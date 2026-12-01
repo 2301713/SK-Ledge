@@ -153,6 +153,12 @@ const ROLE_LINKS: Record<
       icon: FileText,
     },
     {
+      id: "id_36",
+      label: "Records",
+      href: "/coa_dashboard/records",
+      icon: FileBarChart,
+    },
+    {
       id: "id_19",
       label: "Account",
       href: "/coa_dashboard/account",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useReadContract } from "wagmi";
 import {
   CONTRACT_ADDRESS,
@@ -46,6 +46,13 @@ type LegacyRecord = Pick<
 >;
 
 const PAGE_SIZE = 10;
+
+type VerificationRow = {
+  record_type: string;
+  blockchain_record_id: number | string;
+  blockchain_tx_hash: string;
+  contract_address: string;
+};
 
 const RECORD_TYPE_BADGE: Record<string, string> = {
   Allocation: "bg-primary/10 text-primary",
@@ -96,6 +103,7 @@ export default function OnChainVerifier() {
   const [page, setPage] = useState(1);
   const [typeFilter, setTypeFilter] = useState("All");
   const [deploymentFilter, setDeploymentFilter] = useState("All");
+  const [txHashes, setTxHashes] = useState<Record<string, string>>({});
 
   const {
     data: currentRecords,
@@ -113,6 +121,63 @@ export default function OnChainVerifier() {
   // It needs its own ABI — an older record struct without the approval,
   // void and predecessor fields, which the current ABI cannot decode.
   const hasLegacy = Boolean(LEGACY_CONTRACT_ADDRESS);
+
+  // Chain records expose their id but not their transaction hash, so look up
+  // the mirrored ledger rows to give every record an Etherscan link.
+  const loadTxHashes = useCallback(async () => {
+    const addresses = [
+      CONTRACT_ADDRESS,
+      ...(LEGACY_CONTRACT_ADDRESS ? [LEGACY_CONTRACT_ADDRESS] : []),
+    ];
+
+    const responses = await Promise.all(
+      addresses.map(async (address) => {
+        try {
+          const response = await fetch(
+            `/api/records/verification?contract_address=${encodeURIComponent(address)}`,
+            { cache: "no-store" },
+          );
+
+          if (!response.ok) return [] as VerificationRow[];
+
+          const body = (await response.json().catch(() => null)) as {
+            data?: VerificationRow[];
+          } | null;
+
+          return body?.data ?? [];
+        } catch {
+          return [] as VerificationRow[];
+        }
+      }),
+    );
+
+    const next: Record<string, string> = {};
+    for (const row of responses.flat()) {
+      next[
+        `${row.contract_address.toLowerCase()}|${row.record_type.toLowerCase()}|${String(row.blockchain_record_id)}`
+      ] = row.blockchain_tx_hash;
+    }
+
+    setTxHashes(next);
+  }, []);
+
+  useEffect(() => {
+    // Defer the first load so the effect never triggers a synchronous render.
+    void Promise.resolve().then(() => loadTxHashes());
+  }, [loadTxHashes]);
+
+  const txHashFor = (record: OnChainRecord) => {
+    const address =
+      record.deployment === "Current"
+        ? CONTRACT_ADDRESS
+        : LEGACY_CONTRACT_ADDRESS;
+
+    if (!address) return undefined;
+
+    return txHashes[
+      `${address.toLowerCase()}|${record.recordType.toLowerCase()}|${String(record.id)}`
+    ];
+  };
 
   const {
     data: legacyRecords,
@@ -227,7 +292,10 @@ export default function OnChainVerifier() {
             </div>
             <div className="flex items-center gap-2">
               <button
-                onClick={() => refetch()}
+                onClick={() => {
+                  refetch();
+                  void loadTxHashes();
+                }}
                 disabled={isLoading || isRefetching}
                 className="flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-secondary disabled:opacity-50"
               >
@@ -416,10 +484,26 @@ export default function OnChainVerifier() {
                               {deploymentBadge(record.deployment)}
                             </td>
                             <td className="px-4 py-3">
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-success">
-                                <ShieldCheck className="w-3.5 h-3.5" />
-                                On-Chain
-                              </span>
+                              {(() => {
+                                const txHash = txHashFor(record);
+
+                                return txHash ? (
+                                  <a
+                                    href={`https://sepolia.etherscan.io/tx/${txHash}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary transition-colors hover:border-primary/30 hover:bg-primary/10"
+                                  >
+                                    Verify
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-success">
+                                    <ShieldCheck className="w-3.5 h-3.5" />
+                                    On-Chain
+                                  </span>
+                                );
+                              })()}
                             </td>
                           </tr>
                         );
