@@ -21,7 +21,7 @@ export default function PageHeader({
     >
       <div>
         {eyebrow && (
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">
+          <p className="text-xs font-semibold uppercase tracking-normal text-primary">
             {eyebrow}
           </p>
         )}

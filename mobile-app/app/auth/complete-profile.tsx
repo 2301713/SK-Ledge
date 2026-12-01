@@ -1,3 +1,4 @@
+import BarangayPicker from "@/components/ui/BarangayPicker";
 import DotGrid from "@/components/ui/DotGrid";
 import FormField from "@/components/ui/FormField";
 import PrimaryButton from "@/components/ui/PrimaryButton";
@@ -38,6 +39,8 @@ export default function CompleteVendorProfileScreen() {
   const router = useRouter();
   const [registeredName, setRegisteredName] = useState("");
   const [companyName, setCompanyName] = useState("");
+  const [username, setUsername] = useState("");
+  const [barangay, setBarangay] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [email, setEmail] = useState("");
   const [loadingUser, setLoadingUser] = useState(true);
@@ -45,6 +48,8 @@ export default function CompleteVendorProfileScreen() {
   const [error, setError] = useState("");
   const [fieldError, setFieldError] = useState("");
   const [companyError, setCompanyError] = useState("");
+  const [usernameError, setUsernameError] = useState("");
+  const [barangayError, setBarangayError] = useState("");
   const [contactError, setContactError] = useState("");
 
   useEffect(() => {
@@ -75,6 +80,10 @@ export default function CompleteVendorProfileScreen() {
         if (suggested && !suggested.includes("@")) {
           setRegisteredName(suggested);
         }
+
+        if (typeof metadata.username === "string") {
+          setUsername(metadata.username);
+        }
       })
       .catch((err) => {
         if (active) {
@@ -94,6 +103,8 @@ export default function CompleteVendorProfileScreen() {
     setError("");
     setFieldError("");
     setCompanyError("");
+    setUsernameError("");
+    setBarangayError("");
     setContactError("");
 
     const name = registeredName.trim();
@@ -113,6 +124,27 @@ export default function CompleteVendorProfileScreen() {
     }
     if (company.length > 120) {
       setCompanyError("Use 120 characters or fewer.");
+      return;
+    }
+
+    const trimmedUsername = username.trim();
+    if (trimmedUsername.length < 3) {
+      setUsernameError("Enter a username with at least 3 characters.");
+      return;
+    }
+    if (trimmedUsername.length > 30) {
+      setUsernameError("Use 30 characters or fewer.");
+      return;
+    }
+    if (!/^[a-zA-Z0-9._]+$/.test(trimmedUsername)) {
+      setUsernameError(
+        "Use letters, numbers, dots, or underscores only.",
+      );
+      return;
+    }
+
+    if (!barangay.trim()) {
+      setBarangayError("Select the barangay you operate in.");
       return;
     }
 
@@ -144,9 +176,10 @@ export default function CompleteVendorProfileScreen() {
         email: user.email,
         full_name: name,
         company_name: company,
+        username: trimmedUsername,
         contact_number: contact,
         role_type: "Vendor",
-        barangay: "N/A",
+        barangay: barangay.trim(),
         approval_status: "pending",
         avatar_url: avatarUrl,
       });
@@ -161,6 +194,8 @@ export default function CompleteVendorProfileScreen() {
           .update({
             full_name: name,
             company_name: company,
+            username: trimmedUsername,
+            barangay: barangay.trim(),
             contact_number: contact,
             avatar_url: avatarUrl,
           })
@@ -235,8 +270,9 @@ export default function CompleteVendorProfileScreen() {
                   Complete your vendor profile
                 </Text>
                 <Text className="font-inter mt-1.5 max-w-[320px] text-[13px] leading-5 text-secondary-foreground">
-                  Your account is connected. Confirm your registered name and
-                  the company name that should appear on your SK-Ledge bids.
+                  Your account is connected. Confirm your registered name,
+                  username, barangay, and the company name that should appear
+                  on your SK-Ledge bids.
                 </Text>
               </View>
             </Animated.View>
@@ -303,6 +339,32 @@ export default function CompleteVendorProfileScreen() {
                     error={companyError}
                     autoCapitalize="words"
                     editable={!saving && !loadingUser}
+                  />
+
+                  <FormField
+                    label="Portal Username"
+                    icon={User}
+                    value={username}
+                    onChangeText={(value) => {
+                      setUsername(value);
+                      setUsernameError("");
+                      setError("");
+                    }}
+                    placeholder="juan.delacruz"
+                    error={usernameError}
+                    autoCapitalize="none"
+                    editable={!saving && !loadingUser}
+                  />
+
+                  <BarangayPicker
+                    value={barangay}
+                    onChange={(value) => {
+                      setBarangay(value);
+                      setBarangayError("");
+                      setError("");
+                    }}
+                    disabled={saving || loadingUser}
+                    error={barangayError}
                   />
 
                   <FormField

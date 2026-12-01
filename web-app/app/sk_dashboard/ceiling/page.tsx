@@ -96,9 +96,13 @@ export default function CeilingPage() {
 
   useEffect(() => {
     const fetchBarangays = async () => {
+      // Only approved SK officials make a barangay part of the ceiling list;
+      // vendors carry a barangay too and must stay out of it.
       const { data, error } = await supabase
         .from("profiles")
-        .select("barangay");
+        .select("barangay")
+        .in("role_type", ["SK_Chairperson", "SK_Treasurer"])
+        .eq("approval_status", "approved");
 
       if (!error && data) {
         const unique = [

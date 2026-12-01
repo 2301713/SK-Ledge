@@ -188,12 +188,6 @@ const ROLE_LINKS: Record<
       icon: LayoutDashboard,
     },
     {
-      id: "id_28",
-      label: "Approval",
-      href: "/admin_dashboard/approval",
-      icon: UserCircle,
-    },
-    {
       id: "id_34",
       label: "Categories",
       href: "/admin_dashboard/categories",

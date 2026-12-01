@@ -89,8 +89,15 @@ export default function COADashboard() {
 
     let active = true;
     const fetchReferenceData = async () => {
+      // Ceiling rows describe barangays with an approved SK government. Vendors
+      // also store a barangay on their profile, but that must never register a
+      // barangay here.
       const [profilesResult, barangaysResult] = await Promise.all([
-        supabase.from("profiles").select("barangay"),
+        supabase
+          .from("profiles")
+          .select("barangay, role_type, approval_status")
+          .in("role_type", ["SK_Chairperson", "SK_Treasurer"])
+          .eq("approval_status", "approved"),
         supabase
           .from("barangays")
           .select("name, municipality, district")
