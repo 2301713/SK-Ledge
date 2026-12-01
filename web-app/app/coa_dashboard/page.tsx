@@ -12,14 +12,13 @@ import {
   districtForMunicipality,
   splitCanonicalBarangay,
 } from "@/lib/batangasDistricts";
-import { sumAmountCentavos } from "@/lib/records";
 import { useRecordsSync } from "@/lib/useRecordsSync";
 import SideBar from "@/components/dashboard/SideBar";
 import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import StatCard from "@/components/dashboard/ui/StatCard";
-import AccountsBarChart from "@/components/dashboard/ui/AccountsBarChart";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
+import TablePager from "@/components/dashboard/ui/TablePager";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/lib/useAuthStore";
@@ -28,9 +27,6 @@ import {
   FileText,
   TrendingUp,
   AlertCircle,
-  Wallet,
-  BadgeCheck,
-  PiggyBank,
   CircleAlert,
   Building2,
   Loader2,
@@ -44,15 +40,6 @@ type OnChainRecord = {
   recordType: string;
   approved: boolean;
 };
-
-interface ProjectRow {
-  id: string;
-  name: string | null;
-  budget: number;
-  barangay: string | null;
-  winning_bidder_name: string | null;
-  status: string | null;
-}
 
 interface RegisteredBarangay {
   name: string;
@@ -68,6 +55,8 @@ interface BarangayOption {
   isRegistered: boolean;
 }
 
+const CEILING_PAGE_SIZE = 10;
+
 const URGENT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const URGENT_CUTOFF_MS = Date.now() - URGENT_AGE_MS;
 
@@ -76,12 +65,12 @@ export default function COADashboard() {
     useAuthStore();
   const router = useRouter();
   const authAttemptedRef = useRef(false);
-  const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [registeredBarangays, setRegisteredBarangays] = useState<
     RegisteredBarangay[]
   >([]);
   const [officialBarangays, setOfficialBarangays] = useState<string[]>([]);
   const [districtFilter, setDistrictFilter] = useState<"all" | number>("all");
+  const [ceilingPage, setCeilingPage] = useState(1);
 
   const { records, isLoading: isRecordsLoading } = useRecordsSync({
     enabled: Boolean(currentUser),
@@ -100,39 +89,15 @@ export default function COADashboard() {
 
     let active = true;
     const fetchReferenceData = async () => {
-      const [projectsResult, profilesResult, barangaysResult] =
-        await Promise.all([
-          supabase
-            .from("projects")
-            .select(
-              "id, name, budget, barangay, winning_bidder_name, status",
-            ),
-          supabase.from("profiles").select("barangay"),
-          supabase
-            .from("barangays")
-            .select("name, municipality, district")
-            .order("name", { ascending: true }),
-        ]);
+      const [profilesResult, barangaysResult] = await Promise.all([
+        supabase.from("profiles").select("barangay"),
+        supabase
+          .from("barangays")
+          .select("name, municipality, district")
+          .order("name", { ascending: true }),
+      ]);
 
       if (!active) return;
-
-      if (projectsResult.error) {
-        console.error(
-          "Error fetching audit projects:",
-          projectsResult.error.message,
-        );
-      } else {
-        setProjects(
-          (projectsResult.data ?? []).map((project) => ({
-            id: String(project.id),
-            name: project.name ?? null,
-            budget: Number(project.budget) || 0,
-            barangay: project.barangay ?? null,
-            winning_bidder_name: project.winning_bidder_name ?? null,
-            status: project.status ?? null,
-          })),
-        );
-      }
 
       if (profilesResult.error) {
         console.error(
@@ -191,23 +156,14 @@ export default function COADashboard() {
       (record) => Number(record.timestamp) * 1000 < URGENT_CUTOFF_MS,
     );
 
-    const totalBudget = projects.reduce(
-      (sum, project) => sum + project.budget,
-      0,
-    );
-    const approvedAmount = sumAmountCentavos(records, "award") / 100;
-
     return {
       pendingApprovals: pendingRecords.length,
       pendingDisbursements: records.filter(
         (record) => record.record_type === "expense",
       ).length,
       urgentFlags: urgentRecords.length,
-      totalBudget,
-      approvedAmount,
-      remainingBudget: Math.max(totalBudget - approvedAmount, 0),
     };
-  }, [onChainRecords, records, projects]);
+  }, [onChainRecords, records]);
 
   const barangayOptions = useMemo<BarangayOption[]>(() => {
     const merged = new Map<string, BarangayOption>();
@@ -305,6 +261,16 @@ export default function COADashboard() {
         ? ceilingRows
         : ceilingRows.filter((row) => row.district === districtFilter),
     [ceilingRows, districtFilter],
+  );
+
+  const ceilingTotalPages = Math.max(
+    1,
+    Math.ceil(filteredCeilingRows.length / CEILING_PAGE_SIZE),
+  );
+  const ceilingCurrentPage = Math.min(ceilingPage, ceilingTotalPages);
+  const pagedCeilingRows = filteredCeilingRows.slice(
+    (ceilingCurrentPage - 1) * CEILING_PAGE_SIZE,
+    ceilingCurrentPage * CEILING_PAGE_SIZE,
   );
 
   const pendingApprovalCount = overview.pendingApprovals;
@@ -467,77 +433,6 @@ export default function COADashboard() {
           />
         </div>
 
-        {/* CHART + FINANCIAL SUMMARY */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
-            <CardHeader
-              eyebrow="Volume Analysis"
-              title="Pending Request Volume"
-              subtitle="Confirmations vs disbursements awaiting action"
-              action={
-                <span className="rounded-lg border border-border bg-secondary/60 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                  Live
-                </span>
-              }
-            />
-            <AccountsBarChart
-              data={[
-                { label: "Confirmations", value: pendingApprovalCount },
-                { label: "Disbursements", value: pendingDisbursementCount },
-              ]}
-              highlightIndex={0}
-              unit="pending"
-            />
-          </Card>
-
-          <div className="space-y-6">
-            <Card>
-              <CardHeader eyebrow="Financial" title="Budget Overview" />
-              <div className="space-y-4">
-                <div className="flex items-center gap-3 rounded-2xl border border-border bg-secondary/40 p-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tertiary/20 text-tertiary">
-                    <Wallet className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-lg font-bold tracking-tight text-primary-foreground">
-                      {formatCurrency(overview.totalBudget)}
-                    </p>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                      Total Budget
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 rounded-2xl border border-border bg-secondary/40 p-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success">
-                    <BadgeCheck className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-lg font-bold tracking-tight text-primary-foreground">
-                      {formatCurrency(overview.approvedAmount)}
-                    </p>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                      Approved
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 rounded-2xl border border-border bg-secondary/40 p-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <PiggyBank className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-lg font-bold tracking-tight text-primary-foreground">
-                      {formatCurrency(overview.remainingBudget)}
-                    </p>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                      Remaining
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Card>
-          </div>
-        </div>
-
         {/* BARANGAY BUDGET CEILINGS */}
         <Card>
           <CardHeader
@@ -554,7 +449,10 @@ export default function COADashboard() {
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setDistrictFilter("all")}
+              onClick={() => {
+                setDistrictFilter("all");
+                setCeilingPage(1);
+              }}
               className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-widest transition ${
                 districtFilter === "all"
                   ? "bg-primary text-white shadow-sm"
@@ -567,7 +465,10 @@ export default function COADashboard() {
               <button
                 key={number}
                 type="button"
-                onClick={() => setDistrictFilter(number)}
+                onClick={() => {
+                  setDistrictFilter(number);
+                  setCeilingPage(1);
+                }}
                 className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-widest transition ${
                   districtFilter === number
                     ? "bg-primary text-white shadow-sm"
@@ -607,7 +508,7 @@ export default function COADashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filteredCeilingRows.map((row) => (
+                  {pagedCeilingRows.map((row) => (
                     <tr
                       key={row.canonical}
                       className="transition-colors hover:bg-secondary/50"
@@ -658,6 +559,15 @@ export default function COADashboard() {
               </table>
             )}
           </div>
+
+          <TablePager
+            page={ceilingCurrentPage}
+            totalPages={ceilingTotalPages}
+            totalItems={filteredCeilingRows.length}
+            pageSize={CEILING_PAGE_SIZE}
+            onChange={setCeilingPage}
+            label="barangays"
+          />
         </Card>
 
       </main>

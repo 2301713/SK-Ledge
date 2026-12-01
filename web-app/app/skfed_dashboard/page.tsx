@@ -15,11 +15,9 @@ import { sumAmountCentavos } from "@/lib/records";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import {
   Building2,
-  Megaphone,
   TrendingUp,
   FolderKanban,
   CircleAlert,
-  BadgeCheck,
 } from "lucide-react";
 
 interface FederationProject {
@@ -260,40 +258,13 @@ export default function SKFederationDashboard() {
     const totalSpent = sumAmountCentavos(records, "expense") / 100;
     const utilization =
       totalAllocated > 0 ? Math.round((totalSpent / totalAllocated) * 100) : 0;
-    const scored = barangays.filter((row) => row.totalProjects > 0);
-    const avgCompliance =
-      scored.length > 0
-        ? Math.round(
-            scored.reduce(
-              (sum, row) =>
-                sum + (row.awardedProjects / row.totalProjects) * 100,
-              0,
-            ) / scored.length,
-          )
-        : 0;
-
     return {
       totalAllocated,
       utilization,
-      avgCompliance,
       barangayCount: barangays.length,
       projectCount: projects.length,
     };
   }, [records, barangays, projects]);
-
-  const openBidding = useMemo(() => {
-    return [...projects]
-      .filter(
-        (project) =>
-          project.status === "Approved" && project.is_open_for_bidding,
-      )
-      .sort((a, b) => {
-        const aTime = a.bid_deadline ? Date.parse(a.bid_deadline) : Infinity;
-        const bTime = b.bid_deadline ? Date.parse(b.bid_deadline) : Infinity;
-        return aTime - bTime;
-      })
-      .slice(0, 2);
-  }, [projects]);
 
   // UTILITY
   const formatCurrency = (amount: number) => {
@@ -363,7 +334,7 @@ export default function SKFederationDashboard() {
         />
 
         {/* STAT ROW */}
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
           <StatCard
             label="Constituent Barangays"
             value={federationStats.barangayCount}
@@ -383,18 +354,12 @@ export default function SKFederationDashboard() {
             variant="brand"
             trend={`${federationStats.utilization}% utilized · Live ledger`}
           />
-          <StatCard
-            label="Avg Compliance"
-            value={`${federationStats.avgCompliance}%`}
-            icon={BadgeCheck}
-            trend="Awarded share across barangays"
-          />
         </div>
 
         {/* OVERSIGHT + COMMUNICATION */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* BARANGAY OVERSIGHT */}
-          <Card className="lg:col-span-2">
+          <Card className="lg:col-span-3">
             <CardHeader
               eyebrow="Monitoring"
               title="Barangay Oversight"
@@ -446,52 +411,6 @@ export default function SKFederationDashboard() {
               ))}
             </div>
           </Card>
-
-          {/* RIGHT COLUMN */}
-          <div className="space-y-6">
-            {/* ACTIVE BROADCASTS */}
-            <Card>
-              <div className="mb-5 flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tertiary/20 text-tertiary">
-                  <Megaphone className="h-5 w-5" />
-                </div>
-                <h2 className="text-base font-bold tracking-tight text-primary-foreground">
-                  Open Bidding Notices
-                </h2>
-              </div>
-
-              <div className="space-y-3">
-                {openBidding.length === 0 && (
-                  <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-4 text-xs font-medium leading-relaxed text-secondary-foreground">
-                    No projects are open for bidding right now.
-                  </p>
-                )}
-                {openBidding.map((project) => (
-                  <div
-                    key={project.id}
-                    className="relative overflow-hidden rounded-2xl border border-border bg-secondary/60 p-4"
-                  >
-                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-tertiary" />
-                    <p className="mb-1 text-xs font-bold text-primary-foreground">
-                      {project.name}
-                    </p>
-                    <p className="text-xs font-medium leading-relaxed text-secondary-foreground">
-                      {project.barangay} ·{" "}
-                      {project.bid_deadline
-                        ? `Bids close ${new Date(
-                            project.bid_deadline,
-                          ).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}`
-                        : "No deadline set"}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
         </div>
       </main>
     </div>

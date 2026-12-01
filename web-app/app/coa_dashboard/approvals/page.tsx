@@ -7,6 +7,7 @@ import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import StatCard from "@/components/dashboard/ui/StatCard";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
+import TablePager from "@/components/dashboard/ui/TablePager";
 import StatusBadge from "@/components/dashboard/ui/StatusBadge";
 import { supabase } from "@/lib/supabase";
 import { UserAccount } from "../types";
@@ -40,6 +41,8 @@ type OnChainRecord = {
   approved: boolean;
   approvedBy: string;
 };
+
+const RECORD_PAGE_SIZE = 8;
 
 const FILTERS: { value: "all" | "pending" | "approved"; label: string }[] = [
   { value: "all", label: "All" },
@@ -91,6 +94,7 @@ export default function ApprovalsPage() {
   });
 
   const [filter, setFilter] = useState<"all" | "pending" | "approved">("all");
+  const [page, setPage] = useState(1);
   const [actionLoading, setActionLoading] = useState<number | null>(null); // record ID being processed
   const [userBarangay, setUserBarangay] = useState<string | null>(null);
   const [documentsRecord, setDocumentsRecord] = useState<OnChainRecord | null>(
@@ -210,6 +214,18 @@ export default function ApprovalsPage() {
     if (filter === "approved") return r.approved;
     return true;
   });
+
+  // Newest records first, then paginated so the table never grows unbounded.
+  const orderedRecords = [...filteredRecords].reverse();
+  const totalPages = Math.max(
+    1,
+    Math.ceil(orderedRecords.length / RECORD_PAGE_SIZE),
+  );
+  const currentPage = Math.min(page, totalPages);
+  const pagedRecords = orderedRecords.slice(
+    (currentPage - 1) * RECORD_PAGE_SIZE,
+    currentPage * RECORD_PAGE_SIZE,
+  );
 
   const pendingCount = barangayRecords.filter((r) => !r.approved).length;
   const approvedCount = barangayRecords.filter((r) => r.approved).length;
@@ -346,11 +362,14 @@ export default function ApprovalsPage() {
           ) : (
             <>
               {/* FILTER TABS */}
-              <div className="flex items-center gap-2 px-6 pt-2">
+              <div className="flex flex-wrap items-center gap-2 pt-2">
                 {FILTERS.map((f) => (
                   <button
                     key={f.value}
-                    onClick={() => setFilter(f.value)}
+                    onClick={() => {
+                      setFilter(f.value);
+                      setPage(1);
+                    }}
                     className={`rounded-full px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest transition-colors ${
                       filter === f.value
                         ? "bg-primary text-white shadow-sm"
@@ -380,30 +399,30 @@ export default function ApprovalsPage() {
                     </p>
                   </div>
                 ) : (
-                  <table className="w-full text-left">
+                  <table className="w-full min-w-[1040px] text-left text-sm">
                     <thead>
                       <tr className="border-b border-border text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                        <th className="px-4 py-3">ID</th>
-                        <th className="px-4 py-3">Type</th>
-                        <th className="px-4 py-3">Barangay</th>
+                        <th className="whitespace-nowrap px-4 py-3">ID</th>
+                        <th className="whitespace-nowrap px-4 py-3">Type</th>
+                        <th className="whitespace-nowrap px-4 py-3">Barangay</th>
                         <th className="px-4 py-3">Purpose</th>
-                        <th className="px-4 py-3 text-right">Amount</th>
-                        <th className="px-4 py-3">Official</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-4 py-3 text-center">Blockchain</th>
-                        <th className="px-4 py-3 text-right">Action</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-right">Amount</th>
+                        <th className="whitespace-nowrap px-4 py-3">Official</th>
+                        <th className="whitespace-nowrap px-4 py-3">Status</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-center">Blockchain</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {[...filteredRecords].reverse().map((record) => (
+                      {pagedRecords.map((record) => (
                         <tr
                           key={Number(record.id)}
                           className="transition-colors hover:bg-secondary/50"
                         >
-                          <td className="px-4 py-4">
+                          <td className="whitespace-nowrap px-4 py-4 align-middle">
                             <span className="font-mono text-sm">#{String(record.id)}</span>
                           </td>
-                          <td className="px-4 py-4">
+                          <td className="whitespace-nowrap px-4 py-4 align-middle">
                             <span
                               className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 record.recordType === "Allocation"
@@ -416,22 +435,26 @@ export default function ApprovalsPage() {
                               {record.recordType}
                             </span>
                           </td>
-                          <td className="px-4 py-4 text-sm">{record.barangay}</td>
-                          <td className="max-w-xs truncate px-4 py-4 text-sm">{record.purpose}</td>
-                          <td className="px-4 py-4 text-right font-mono text-sm font-bold">
+                          <td className="whitespace-nowrap px-4 py-4 align-middle text-sm">
+                            {record.barangay}
+                          </td>
+                          <td className="max-w-[220px] truncate px-4 py-4 align-middle text-sm">
+                            {record.purpose}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-4 align-middle text-right font-mono text-sm font-bold">
                             ₱
                             {(Number(record.amount) / 100).toLocaleString(
                               undefined,
                               { minimumFractionDigits: 2, maximumFractionDigits: 2 },
                             )}
                           </td>
-                          <td className="px-4 py-4 font-mono text-xs text-secondary-foreground">
+                          <td className="whitespace-nowrap px-4 py-4 align-middle font-mono text-xs text-secondary-foreground">
                             {record.official.slice(0, 6)}...{record.official.slice(-4)}
                           </td>
-                          <td className="px-4 py-4">
+                          <td className="whitespace-nowrap px-4 py-4 align-middle">
                             <StatusBadge status={record.approved ? "Confirmed" : "Pending"} />
                           </td>
-                          <td className="px-4 py-4 text-center">
+                          <td className="whitespace-nowrap px-4 py-4 text-center align-middle">
                             {(() => {
                               const txHash = txHashByRecord.get(
                                 `${record.recordType.toLowerCase()}-${String(record.id)}`,
@@ -454,7 +477,7 @@ export default function ApprovalsPage() {
                               );
                             })()}
                           </td>
-                          <td className="px-4 py-4 text-right">
+                          <td className="whitespace-nowrap px-4 py-4 text-right align-middle">
                             <div className="flex items-center justify-end gap-2">
                               <button
                                 type="button"
@@ -501,7 +524,16 @@ export default function ApprovalsPage() {
                 )}
               </div>
 
-              <div className="mt-2 flex justify-between border-t border-border pt-4">
+              <TablePager
+                page={currentPage}
+                totalPages={totalPages}
+                totalItems={orderedRecords.length}
+                pageSize={RECORD_PAGE_SIZE}
+                onChange={setPage}
+                label="records"
+              />
+
+              <div className="mt-4 flex items-center justify-between gap-3">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
                   sk-ledge // Internal Audit
                 </p>

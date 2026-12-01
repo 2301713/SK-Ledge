@@ -10,13 +10,7 @@ import StatCard from "@/components/dashboard/ui/StatCard";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
 import { supabase } from "@/lib/supabase";
 import { UserAccount } from "@/lib/useAuthStore";
-import {
-  Download,
-  Landmark,
-  PiggyBank,
-  Receipt,
-  Gauge,
-} from "lucide-react";
+import { Download, Landmark, PiggyBank, Receipt } from "lucide-react";
 import { useReadContract } from "wagmi";
 import { CONTRACT_ADDRESS, SK_LEDGE_ABI } from "@/lib/contractConfig";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
@@ -230,11 +224,6 @@ export default function ABYIPPage() {
     });
   };
 
-  const totalAllocation = budgetCeilings.reduce(
-    (sum, item) => sum + item.allocation,
-    0,
-  );
-
   useEffect(() => {
     const fetchUserProfile = async () => {
       try {
@@ -420,7 +409,7 @@ export default function ABYIPPage() {
         />
 
         {/* OVERVIEW STATS (REPLACED WITH ON-CHAIN DATA) */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-3">
           <StatCard
             label="Total Allocation"
             value={formatM(onChainCeiling)}
@@ -440,32 +429,6 @@ export default function ABYIPPage() {
             icon={PiggyBank}
             trend="Remaining budget"
           />
-          <div className="flex flex-col gap-4 rounded-3xl border border-border bg-white p-6 text-primary-foreground shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-16px_rgba(15,23,42,0.10)]">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold uppercase tracking-widest text-secondary-foreground">
-                Budget Health
-              </p>
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary text-primary-foreground">
-                <Gauge className="h-5 w-5" />
-              </div>
-            </div>
-            <div>
-              <span className="text-4xl font-bold tracking-tight">
-                {onChainUtilization}%
-              </span>
-              <div className="mt-3 flex items-center gap-3">
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
-                  <div
-                    className={`h-full ${getProgressColor(onChainUtilization)} transition-all`}
-                    style={{ width: `${Math.min(onChainUtilization, 100)}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-            <p className="text-xs font-medium text-secondary-foreground">
-              Overall fund utilization
-            </p>
-          </div>
         </div>
 
         {/* ABYIP PROJECTS */}
@@ -607,42 +570,6 @@ export default function ABYIPPage() {
                 </div>
               </div>
             ))}
-          </div>
-        </Card>
-
-        {/* ALLOCATION DISTRIBUTION */}
-        <Card>
-          <CardHeader
-            eyebrow="Proportion"
-            title="Allocation Distribution"
-            subtitle="Budget proportion across categories"
-          />
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            {budgetCeilings.map((item) => {
-              const allocationPercentage =
-                totalAllocation > 0
-                  ? (item.allocation / totalAllocation) * 100
-                  : 0;
-              return (
-                <div key={item.id} className="rounded-2xl bg-secondary/40 p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="text-sm font-bold text-primary-foreground">
-                      {item.category}
-                    </p>
-                    <span className="text-sm font-bold text-primary">
-                      {allocationPercentage.toFixed(1)}%
-                    </span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-                    <div
-                      className="h-full bg-primary transition-all"
-                      style={{ width: `${allocationPercentage}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </Card>
       </main>

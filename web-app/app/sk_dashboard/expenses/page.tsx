@@ -237,8 +237,6 @@ export default function ExpensesPage() {
   }, []);
 
   const [receipts, setReceipts] = useState<UploadedFile[]>([]);
-  const [storedReceipts, setStoredReceipts] = useState<StoredReceipt[]>([]);
-  const [isFilingReceipts, setIsFilingReceipts] = useState(false);
   const pendingReceiptsRef = useRef<UploadedFile[]>([]);
   // Held in refs so the receipt-filing effect does not re-run (and re-upload)
   // when wagmi hands back a new client instance.
@@ -500,7 +498,6 @@ export default function ExpensesPage() {
 
     try {
       pendingReceiptsRef.current = [...receipts];
-      setStoredReceipts([]);
       submitRef.current = {
         barangay,
         amount: Math.round(parseFloat(form.amount) * 100),
@@ -598,7 +595,6 @@ export default function ExpensesPage() {
 
       if (files.length === 0) return;
 
-      setIsFilingReceipts(true);
       const stored: StoredReceipt[] = [];
       let failed = 0;
 
@@ -680,9 +676,6 @@ export default function ExpensesPage() {
           }
         }
       }
-
-      setIsFilingReceipts(false);
-      setStoredReceipts(stored);
 
       if (failed > 0) {
         toast.error(
@@ -1007,45 +1000,6 @@ export default function ExpensesPage() {
               )}
             </button>
           </div>
-
-          {/* FILED RECEIPTS */}
-          {(isFilingReceipts || storedReceipts.length > 0) && (
-            <Card>
-              <CardHeader eyebrow="Audit trail" title="Filed Receipts" />
-              {isFilingReceipts ? (
-                <p className="flex items-center gap-2 text-sm font-bold text-secondary-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Uploading receipts and computing SHA-256 fingerprints...
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {storedReceipts.map((receipt) => (
-                    <div
-                      key={receipt.id}
-                      className="flex items-center justify-between gap-4 rounded-xl border border-border bg-secondary/40 p-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-primary-foreground">
-                          {receipt.fileName}
-                        </p>
-                        <p className="truncate font-mono text-[10px] text-secondary-foreground">
-                          SHA-256: {receipt.sha256}
-                        </p>
-                      </div>
-                      <a
-                        href={receipt.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="shrink-0 text-xs font-bold text-primary underline"
-                      >
-                        View
-                      </a>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-          )}
 
           {/* SUCCESS MESSAGE */}
           {synced && hash && (

@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import SideBar from "@/components/dashboard/SideBar";
 import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
-import StatCard from "@/components/dashboard/ui/StatCard";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
 import { supabase } from "@/lib/supabase";
 import { UserAccount } from "@/lib/useAuthStore";
@@ -14,7 +13,7 @@ import { useRecordsSync } from "@/lib/useRecordsSync";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 
 import { BRAND, SUCCESS, PENDING, DANGER } from "@/components/dashboard/ui/chartColors";
-import { FileDown, FilePieChart, Users2, TrendingUp } from "lucide-react";
+import { FileDown } from "lucide-react";
 
 interface ReportProject {
   id: string;
@@ -434,29 +433,6 @@ export default function SKFederationDashboard() {
             </button>
           }
         />
-
-        {/* STAT ROW */}
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <StatCard
-            label="Approved Projects"
-            value={reportSummary.approvedProjects}
-            icon={TrendingUp}
-            variant="brand"
-            trend="Across the federation"
-          />
-          <StatCard
-            label="SK Officials Onboarded"
-            value={reportSummary.officialsCount}
-            icon={Users2}
-            trend="Chairpersons and treasurers"
-          />
-          <StatCard
-            label="Total Fund"
-            value={formatCompactPeso(reportSummary.totalFund)}
-            icon={FilePieChart}
-            trend="Across all registered projects"
-          />
-        </div>
 
         {/* BUDGET ALLOCATION BREAKDOWN */}
         <Card>

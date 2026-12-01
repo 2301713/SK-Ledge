@@ -1,28 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import SideBar from "@/components/dashboard/SideBar";
 import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import StatCard from "@/components/dashboard/ui/StatCard";
 import LogoLoader from "@/components/LogoLoader";
-import { Card, CardHeader } from "@/components/dashboard/ui/Card";
-import DonutGauge from "@/components/dashboard/ui/DonutGauge";
-import {
-  AVATAR_PALETTE,
-  DANGER,
-  PENDING,
-  SUCCESS,
-} from "@/components/dashboard/ui/chartColors";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/lib/useAuthStore";
 import React from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   TrendingDown,
   TrendingUp,
@@ -35,29 +25,6 @@ interface DashboardStats {
   approvedAccounts: number;
   rejectedAccounts: number;
 }
-
-interface AccountRow {
-  id: string;
-  username: string | null;
-  full_name: string | null;
-  role_type: string | null;
-  barangay: string | null;
-  email: string | null;
-  approval_status?: string | null;
-}
-
-const ROLE_ABBREV: Record<string, string> = {
-  Admin: "AD",
-  COA: "COA",
-  SK_Chairperson: "SKC",
-  SK_Treasurer: "SKT",
-  SK_Federation: "SKF",
-  Vendor: "VEN",
-};
-
-const roleAbbrev = (role: string) => ROLE_ABBREV[role] ?? role.slice(0, 3);
-
-const APPROVED_PAGE_SIZE = 8;
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -76,10 +43,6 @@ export default function AdminDashboardPage() {
     rejectedAccounts: 0,
   });
 
-  const [accounts, setAccounts] = useState<AccountRow[]>([]);
-  const [approvedAccounts, setApprovedAccounts] = useState<AccountRow[]>([]);
-  const [search, setSearch] = useState("");
-  const [approvedPage, setApprovedPage] = useState(1);
   const authAttemptedRef = useRef(false);
 
   useEffect(() => {
@@ -150,26 +113,6 @@ export default function AdminDashboardPage() {
             approvedAccounts: approved,
             rejectedAccounts: rejected,
           });
-
-          setAccounts(allAccounts);
-
-          // Administrators run the platform rather than transact on it, so
-          // they are left out of the approved-accounts directory.
-          const approvedRows = allAccounts
-            .filter(
-              (account) =>
-                account.approval_status === "approved" &&
-                account.role_type !== "Admin",
-            )
-            .map((account) => ({
-              id: account.id,
-              username: account.username,
-              full_name: account.full_name,
-              role_type: account.role_type,
-              barangay: account.barangay,
-              email: account.email,
-            }));
-          setApprovedAccounts(approvedRows);
         }
       } catch (error) {
         console.error("Failed to load admin dashboard", error);
@@ -183,51 +126,6 @@ export default function AdminDashboardPage() {
       loadUser();
     }
   }, [router, setCurrentUser, setIsLoading, setUserProfile]);
-
-  const roleDistribution = useMemo(() => {
-    const map = new Map<string, number>();
-    accounts.forEach((account) => {
-      const role = account.role_type || "Unknown";
-      // Administrator accounts are operational, so they stay out of the role
-      // breakdown that describes the platform's users.
-      if (role === "Admin") return;
-      map.set(role, (map.get(role) ?? 0) + 1);
-    });
-    return Array.from(map.entries())
-      .map(([label, value]) => ({ label, value }))
-      .sort((a, b) => b.value - a.value);
-  }, [accounts]);
-
-  const filteredApproved = useMemo(() => {
-    const query = search.toLowerCase();
-    if (!query) return approvedAccounts;
-    return approvedAccounts.filter((account) =>
-      [account.full_name, account.username, account.email, account.role_type]
-        .join(" ")
-        .toLowerCase()
-        .includes(query),
-    );
-  }, [approvedAccounts, search]);
-
-  // Reset the page during render instead of in an effect, so changing the
-  // search never paints a stale page number first (see React's "adjusting
-  // state when props change" pattern).
-  const [previousSearch, setPreviousSearch] = useState(search);
-  if (previousSearch !== search) {
-    setPreviousSearch(search);
-    setApprovedPage(1);
-  }
-
-  const approvedTotalPages = Math.max(
-    1,
-    Math.ceil(filteredApproved.length / APPROVED_PAGE_SIZE),
-  );
-  const approvedCurrentPage = Math.min(approvedPage, approvedTotalPages);
-  const approvedStartIndex = (approvedCurrentPage - 1) * APPROVED_PAGE_SIZE;
-  const pagedApproved = filteredApproved.slice(
-    approvedStartIndex,
-    approvedStartIndex + APPROVED_PAGE_SIZE,
-  );
 
   const pct = (numerator: number, denominator: number) =>
     denominator > 0 ? Math.round((numerator / denominator) * 100) : 0;
@@ -248,8 +146,7 @@ export default function AdminDashboardPage() {
         <TopBar
           userName={currentUser?.full_name ?? "Admin"}
           userEmail={currentUser?.email}
-          searchValue={search}
-          onSearchChange={setSearch}
+          hideSearch
         />
 
         <PageHeader
@@ -291,182 +188,6 @@ export default function AdminDashboardPage() {
           />
         </div>
 
-        {/* BOTTOM ROW */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6">
-          <Card className="lg:col-span-8">
-            <CardHeader
-              eyebrow="Directory"
-              title="Approved Accounts"
-              subtitle={
-                filteredApproved.length > 0
-                  ? `Showing ${approvedStartIndex + 1}–${Math.min(
-                      approvedStartIndex + APPROVED_PAGE_SIZE,
-                      filteredApproved.length,
-                    )} of ${filteredApproved.length} approved account(s).`
-                  : "No approved accounts match the current search."
-              }
-            />
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[620px] text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left">
-                    <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
-                      Name
-                    </th>
-                    <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
-                      Username
-                    </th>
-                    <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
-                      Role
-                    </th>
-                    <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
-                      Barangay
-                    </th>
-                    <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
-                      Email
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {pagedApproved.map((account, index) => (
-                    <tr key={account.id} className="transition hover:bg-secondary/40">
-                      <td className="px-3 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
-                            style={{
-                              backgroundColor:
-                                AVATAR_PALETTE[
-                                  (approvedStartIndex + index) %
-                                    AVATAR_PALETTE.length
-                                ],
-                            }}
-                          >
-                            {(account.full_name || "?")
-                              .charAt(0)
-                              .toUpperCase()}
-                          </span>
-                          <span className="font-semibold text-primary-foreground">
-                            {account.full_name || "—"}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3.5 text-primary-foreground">
-                        {account.username || "—"}
-                      </td>
-                      <td className="px-3 py-3.5 text-primary-foreground">
-                        {account.role_type || "—"}
-                      </td>
-                      <td className="px-3 py-3.5 text-primary-foreground">
-                        {account.barangay || "—"}
-                      </td>
-                      <td className="px-3 py-3.5 text-primary-foreground">
-                        {account.email || "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {filteredApproved.length === 0 && (
-                <p className="py-8 text-center text-sm text-secondary-foreground">
-                  No approved accounts match your search.
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[11px] font-medium text-secondary-foreground">
-                Page {approvedCurrentPage} of {approvedTotalPages}
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setApprovedPage(Math.max(1, approvedCurrentPage - 1))
-                  }
-                  disabled={approvedCurrentPage <= 1}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setApprovedPage(
-                      Math.min(approvedTotalPages, approvedCurrentPage + 1),
-                    )
-                  }
-                  disabled={approvedCurrentPage >= approvedTotalPages}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Next
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          </Card>
-
-          <div className="flex flex-col gap-4 lg:col-span-4 lg:gap-6">
-            <Card>
-              <CardHeader eyebrow="Status" title="Approval Progress" />
-              <DonutGauge
-                segments={[
-                  {
-                    label: "Approved",
-                    value: stats.approvedAccounts,
-                    color: SUCCESS,
-                  },
-                  {
-                    label: "Pending",
-                    value: stats.pendingAccounts,
-                    color: PENDING,
-                  },
-                  {
-                    label: "Rejected",
-                    value: stats.rejectedAccounts,
-                    color: DANGER,
-                  },
-                ]}
-                centerValue={`${pct(stats.approvedAccounts, stats.totalAccounts)}%`}
-                centerLabel="approved"
-              />
-            </Card>
-
-            <Card>
-              <CardHeader eyebrow="Breakdown" title="By Role" />
-              <div className="space-y-3">
-                {roleDistribution.map((role, index) => (
-                  <div
-                    key={role.label}
-                    className="flex items-center gap-3"
-                  >
-                    <span
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[10px] font-bold text-white"
-                      style={{
-                        backgroundColor:
-                          AVATAR_PALETTE[index % AVATAR_PALETTE.length],
-                      }}
-                    >
-                      {roleAbbrev(role.label)}
-                    </span>
-                    <span className="flex-1 truncate text-sm font-medium text-primary-foreground">
-                      {role.label.replace("_", " ")}
-                    </span>
-                    <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-bold text-secondary-foreground">
-                      {role.value}
-                    </span>
-                  </div>
-                ))}
-                {roleDistribution.length === 0 && (
-                  <p className="py-4 text-center text-sm text-secondary-foreground">
-                    No accounts yet.
-                  </p>
-                )}
-              </div>
-            </Card>
-          </div>
-        </div>
       </main>
     </div>
   );

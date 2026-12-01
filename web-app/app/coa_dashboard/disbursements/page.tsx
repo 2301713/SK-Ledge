@@ -7,6 +7,7 @@ import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import StatCard from "@/components/dashboard/ui/StatCard";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
+import TablePager from "@/components/dashboard/ui/TablePager";
 import StatusBadge from "@/components/dashboard/ui/StatusBadge";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
@@ -31,6 +32,8 @@ import {
   Loader2,
   CircleAlert,
 } from "lucide-react";
+
+const PAGE_SIZE = 8;
 
 export interface DisbursementItem {
   id: string;
@@ -63,6 +66,7 @@ export default function DisbursementsPage() {
   const toast = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [page, setPage] = useState(1);
   const [audits, setAudits] = useState<Record<string, ExpenseAudit>>({});
   const [selectedExpense, setSelectedExpense] =
     useState<DisbursementItem | null>(null);
@@ -302,6 +306,13 @@ export default function DisbursementsPage() {
     return matchesSearch && matchesStatus;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paged = filtered.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
   if (isLoading) return <LogoLoader />;
 
   if (!currentUser) {
@@ -344,7 +355,10 @@ export default function DisbursementsPage() {
           userName={currentUser.full_name}
           userEmail={currentUser.email}
           searchValue={searchQuery}
-          onSearchChange={setSearchQuery}
+          onSearchChange={(value) => {
+            setSearchQuery(value);
+            setPage(1);
+          }}
         />
 
         <PageHeader
@@ -399,7 +413,10 @@ export default function DisbursementsPage() {
           ).map(([key, label]) => (
             <button
               key={key}
-              onClick={() => setStatusFilter(key)}
+              onClick={() => {
+                setStatusFilter(key);
+                setPage(1);
+              }}
               className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-widest transition ${
                 statusFilter === key
                   ? "bg-primary text-white shadow-sm"
@@ -450,7 +467,7 @@ export default function DisbursementsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {filtered.map((item) => (
+                    {paged.map((item) => (
                       <tr
                         key={item.recordId ?? item.id}
                         className="transition-colors hover:bg-secondary/50"
@@ -541,6 +558,15 @@ export default function DisbursementsPage() {
                     </p>
                   </div>
                 )}
+
+                <TablePager
+                  page={currentPage}
+                  totalPages={totalPages}
+                  totalItems={filtered.length}
+                  pageSize={PAGE_SIZE}
+                  onChange={setPage}
+                  label="vouchers"
+                />
               </>
             )}
           </div>
