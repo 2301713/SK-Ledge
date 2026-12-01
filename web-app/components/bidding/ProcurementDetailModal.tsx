@@ -10,14 +10,12 @@ interface ProcurementDetailModalProps {
   visible: boolean;
   project: BiddingProject | null;
   onClose: () => void;
-  onRequestPackage: () => void;
 }
 
 export default function ProcurementDetailModal({
   visible,
   project,
   onClose,
-  onRequestPackage,
 }: ProcurementDetailModalProps) {
   useEffect(() => {
     if (!visible) return;
@@ -209,14 +207,6 @@ export default function ProcurementDetailModal({
                 <p className="mt-5 rounded-xl border border-border bg-white px-3 py-3 text-xs leading-relaxed text-secondary-foreground">
                   Vendors submit bids through the SK-Ledge mobile app.
                 </p>
-
-                <button
-                  type="button"
-                  onClick={onRequestPackage}
-                  className="mt-4 w-full rounded-xl bg-primary py-3 text-[11px] font-black uppercase tracking-widest text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 active:scale-95"
-                >
-                  Request Bid Package
-                </button>
               </div>
             </div>
           </div>

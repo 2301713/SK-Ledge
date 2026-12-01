@@ -11,7 +11,10 @@ import Select from "@/components/ui/Select";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/lib/useAuthStore";
 import { useToast } from "@/lib/useToast";
-import { BATANGAS_MUNICIPALITIES } from "@/lib/batangasBarangays";
+import {
+  BATANGAS_BARANGAY_IDENTITIES,
+  BATANGAS_MUNICIPALITIES,
+} from "@/lib/batangasBarangays";
 import {
   BATANGAS_DISTRICT_NUMBERS,
   districtForMunicipality,
@@ -25,6 +28,15 @@ interface BarangayRow {
   province: string | null;
   district: number | null;
   created_at: string | null;
+}
+
+interface DisplayBarangay {
+  key: string;
+  row: BarangayRow | null;
+  name: string;
+  municipality: string;
+  district: number | null;
+  isBuiltIn: boolean;
 }
 
 export default function AdminBarangaysPage() {
@@ -43,6 +55,7 @@ export default function AdminBarangaysPage() {
   const [municipality, setMunicipality] = useState("");
   const [district, setDistrict] = useState("");
   const [districtFilter, setDistrictFilter] = useState<"all" | number>("all");
+  const [search, setSearch] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [removingId, setRemovingId] = useState<number | null>(null);
   const authAttemptedRef = useRef(false);
@@ -112,13 +125,48 @@ export default function AdminBarangaysPage() {
     }
   }, [router, setCurrentUser, setIsLoading, setUserProfile, toast]);
 
-  const filteredRows = useMemo(
-    () =>
-      districtFilter === "all"
-        ? rows
-        : rows.filter((row) => row.district === districtFilter),
-    [rows, districtFilter],
-  );
+  // The built-in Batangas registry already works system-wide; show it next to
+  // admin-registered barangays so the full catalog is visible in one place.
+  const allBarangays = useMemo<DisplayBarangay[]>(() => {
+    const builtIn: DisplayBarangay[] = BATANGAS_BARANGAY_IDENTITIES.map(
+      (identity) => ({
+        key: `builtin-${identity.canonical}`,
+        row: null,
+        name: identity.barangay,
+        municipality: identity.municipality,
+        district: districtForMunicipality(identity.municipality),
+        isBuiltIn: true,
+      }),
+    );
+
+    const registered: DisplayBarangay[] = rows.map((row) => ({
+      key: `registered-${row.id}`,
+      row,
+      name: row.name,
+      municipality: row.municipality || "—",
+      district: row.district,
+      isBuiltIn: false,
+    }));
+
+    return [...builtIn, ...registered].sort((a, b) =>
+      `${a.name}, ${a.municipality}`.localeCompare(
+        `${b.name}, ${b.municipality}`,
+      ),
+    );
+  }, [rows]);
+
+  const filteredRows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
+    return allBarangays.filter((row) => {
+      const matchesDistrict =
+        districtFilter === "all" || row.district === districtFilter;
+      const matchesSearch =
+        !term ||
+        `${row.name} ${row.municipality}`.toLowerCase().includes(term);
+      return matchesDistrict && matchesSearch;
+    });
+  }, [allBarangays, districtFilter, search]);
 
   const handleMunicipalityChange = (value: string) => {
     setMunicipality(value);
@@ -139,15 +187,23 @@ export default function AdminBarangaysPage() {
 
     const districtValue = district ? Number(district) : null;
 
-    const existing = rows.some(
-      (row) =>
-        row.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
-        (row.municipality ?? "").trim().toLowerCase() ===
+    const isBuiltIn = BATANGAS_BARANGAY_IDENTITIES.some(
+      (identity) =>
+        identity.barangay.toLowerCase() === trimmedName.toLowerCase() &&
+        identity.municipality.toLowerCase() ===
           trimmedMunicipality.toLowerCase(),
     );
+    const existing =
+      isBuiltIn ||
+      rows.some(
+        (row) =>
+          row.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
+          (row.municipality ?? "").trim().toLowerCase() ===
+            trimmedMunicipality.toLowerCase(),
+      );
 
     if (existing) {
-      toast.error("That barangay is already registered.");
+      toast.error("That barangay is already in the registry.");
       return;
     }
 
@@ -223,7 +279,7 @@ export default function AdminBarangaysPage() {
         <PageHeader
           eyebrow="Admin Dashboard"
           title="Barangay Registry"
-          subtitle="Register barangays and assign their legislative district. Registered barangays appear in the completion profile and COA district filters."
+          subtitle="Built-in Batangas barangays are listed below. Register additional barangays here; they appear in the completion profile and COA district filters."
         />
 
         <Card>
@@ -304,9 +360,19 @@ export default function AdminBarangaysPage() {
         <Card>
           <CardHeader
             eyebrow="Registry"
-            title="Registered Barangays"
-            subtitle={`${filteredRows.length} of ${rows.length} registered barangay(s).`}
+            title="Barangay Registry"
+            subtitle={`${filteredRows.length} of ${allBarangays.length} shown · ${rows.length} admin-registered · ${BATANGAS_BARANGAY_IDENTITIES.length} built-in.`}
           />
+
+          <div className="mb-4">
+            <input
+              type="text"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search barangay or municipality…"
+              className="w-full rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-primary-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 md:max-w-sm"
+            />
+          </div>
 
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <button
@@ -343,13 +409,14 @@ export default function AdminBarangaysPage() {
                   <th className="px-4 py-3">Barangay</th>
                   <th className="px-4 py-3">Municipality / City</th>
                   <th className="px-4 py-3">District</th>
+                  <th className="px-4 py-3">Source</th>
                   <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filteredRows.map((row) => (
                   <tr
-                    key={row.id}
+                    key={row.key}
                     className="transition-colors hover:bg-secondary/50"
                   >
                     <td className="px-4 py-3.5">
@@ -363,27 +430,44 @@ export default function AdminBarangaysPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-primary-foreground">
-                      {row.municipality || "—"}
+                      {row.municipality}
                     </td>
                     <td className="px-4 py-3.5">
                       <span className="rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-bold text-secondary-foreground">
                         {row.district ? `District ${row.district}` : "Unassigned"}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => void handleRemove(row)}
-                        disabled={removingId === row.id}
-                        className="rounded-lg p-1.5 text-secondary-foreground transition hover:bg-danger/10 hover:text-danger disabled:opacity-50"
-                        aria-label={`Remove ${row.name}`}
+                    <td className="px-4 py-3.5">
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest ${
+                          row.isBuiltIn
+                            ? "bg-secondary text-secondary-foreground"
+                            : "bg-success/10 text-success"
+                        }`}
                       >
-                        {removingId === row.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
-                      </button>
+                        {row.isBuiltIn ? "Built-in" : "Registered"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-right">
+                      {row.row ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleRemove(row.row!)}
+                          disabled={removingId === row.row.id}
+                          className="rounded-lg p-1.5 text-secondary-foreground transition hover:bg-danger/10 hover:text-danger disabled:opacity-50"
+                          aria-label={`Remove ${row.name}`}
+                        >
+                          {removingId === row.row.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </button>
+                      ) : (
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground/60">
+                          Default
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -394,10 +478,10 @@ export default function AdminBarangaysPage() {
               <div className="flex flex-col items-center gap-2 py-12 text-center">
                 <Building2 className="h-9 w-9 text-secondary-foreground/30" />
                 <p className="text-sm font-bold text-secondary-foreground">
-                  No barangays registered yet.
+                  No barangays match this filter.
                 </p>
                 <p className="text-xs text-secondary-foreground">
-                  Add one above to make it available in the completion profile.
+                  Try another district or clear the search.
                 </p>
               </div>
             )}

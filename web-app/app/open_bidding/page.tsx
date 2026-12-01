@@ -16,7 +16,6 @@ import PortalNav from "../../components/public_portal/PortalNav";
 import StatCard from "../../components/bidding/StatCard";
 import StatusBadge from "../../components/bidding/StatusBadge";
 import FilterGroup from "../../components/bidding/FilterGroup";
-import RequestModal from "../../components/bidding/RequestModal";
 import ProcurementDetailModal from "../../components/bidding/ProcurementDetailModal";
 import { supabase } from "@/lib/supabase";
 import type { BiddingProject } from "./types";
@@ -100,12 +99,6 @@ export default function BiddingPortal() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [barangayFilter, setBarangayFilter] = useState("All");
-  const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
-  const [vendorName, setVendorName] = useState("");
-  const [vendorCompany, setVendorCompany] = useState("");
-  const [vendorEmail, setVendorEmail] = useState("");
-  const [vendorNote, setVendorNote] = useState("");
-  const [requestSubmitted, setRequestSubmitted] = useState(false);
 
   useEffect(() => {
     const fetchProjects = async () => {
@@ -178,20 +171,6 @@ export default function BiddingPortal() {
       projects.reduce((sum, project) => sum + (project.abc || 0), 0),
     [projects],
   );
-
-  const handleRequestClose = () => {
-    setIsRequestModalOpen(false);
-    setRequestSubmitted(false);
-  };
-
-  const handleRequestSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setRequestSubmitted(true);
-    setVendorName("");
-    setVendorCompany("");
-    setVendorEmail("");
-    setVendorNote("");
-  };
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background pb-16 text-primary-foreground selection:bg-tertiary selection:text-primary">
@@ -441,22 +420,6 @@ export default function BiddingPortal() {
         visible={selectedProject !== null}
         project={selectedProject}
         onClose={() => setSelectedProject(null)}
-        onRequestPackage={() => setIsRequestModalOpen(true)}
-      />
-
-      <RequestModal
-        visible={isRequestModalOpen}
-        onClose={handleRequestClose}
-        onSubmit={handleRequestSubmit}
-        requestSubmitted={requestSubmitted}
-        vendorName={vendorName}
-        vendorCompany={vendorCompany}
-        vendorEmail={vendorEmail}
-        vendorNote={vendorNote}
-        onVendorNameChange={setVendorName}
-        onVendorCompanyChange={setVendorCompany}
-        onVendorEmailChange={setVendorEmail}
-        onVendorNoteChange={setVendorNote}
       />
     </div>
   );

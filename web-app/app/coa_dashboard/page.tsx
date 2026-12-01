@@ -36,6 +36,7 @@ import {
   Building2,
   ReceiptText,
   Loader2,
+  ExternalLink,
 } from "lucide-react";
 
 type OnChainRecord = {
@@ -829,9 +830,24 @@ export default function COADashboard() {
                           : ""}
                       </p>
                     </div>
-                    <span className="shrink-0 text-sm font-bold tabular-nums text-primary-foreground">
-                      {formatCurrency(Number(record.amount) / 100)}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="text-sm font-bold tabular-nums text-primary-foreground">
+                        {formatCurrency(Number(record.amount) / 100)}
+                      </span>
+                      {typeof record.blockchain_tx_hash === "string" &&
+                      record.blockchain_tx_hash ? (
+                        <a
+                          href={`https://sepolia.etherscan.io/tx/${record.blockchain_tx_hash}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Verify transaction on Etherscan"
+                          aria-label="Verify transaction on Etherscan"
+                          className="rounded-lg p-1 text-secondary-foreground transition hover:bg-primary/5 hover:text-primary"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      ) : null}
+                    </div>
                   </div>
                 ))
               )}

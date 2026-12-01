@@ -1,7 +1,7 @@
 "use client";
 
 import LogoLoader from "@/components/LogoLoader";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import SideBar from "@/components/dashboard/SideBar";
 import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
@@ -27,6 +27,7 @@ import { CONTRACT_ADDRESS, SK_LEDGE_ABI } from "@/lib/contractConfig";
 import { ConnectButton } from "@/components/ConnectButton";
 import { useToast } from "@/lib/useToast";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
+import { useRecordsSync } from "@/lib/useRecordsSync";
 
 type OnChainRecord = {
   id: bigint;
@@ -95,6 +96,33 @@ export default function ApprovalsPage() {
   const [documentsRecord, setDocumentsRecord] = useState<OnChainRecord | null>(
     null,
   );
+
+  const { records: ledgerRecords } = useRecordsSync({
+    enabled: Boolean(currentUser),
+    limit: 500,
+  });
+
+  // Chain records expose their id but not the transaction hash, so match the
+  // mirrored Supabase row to build an Etherscan verification link.
+  const txHashByRecord = useMemo(() => {
+    const map = new Map<string, string>();
+
+    for (const record of ledgerRecords) {
+      const recordId = record.blockchain_record_id;
+      const txHash = record.blockchain_tx_hash;
+      if (
+        (typeof recordId !== "number" && typeof recordId !== "string") ||
+        typeof txHash !== "string" ||
+        !txHash
+      ) {
+        continue;
+      }
+
+      map.set(`${record.record_type}-${String(recordId)}`, txHash);
+    }
+
+    return map;
+  }, [ledgerRecords]);
 
   useEffect(() => {
     const fetchUserProfile = async () => {
@@ -362,6 +390,7 @@ export default function ApprovalsPage() {
                         <th className="px-4 py-3 text-right">Amount</th>
                         <th className="px-4 py-3">Official</th>
                         <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3 text-center">Blockchain</th>
                         <th className="px-4 py-3 text-right">Action</th>
                       </tr>
                     </thead>
@@ -401,6 +430,29 @@ export default function ApprovalsPage() {
                           </td>
                           <td className="px-4 py-4">
                             <StatusBadge status={record.approved ? "Confirmed" : "Pending"} />
+                          </td>
+                          <td className="px-4 py-4 text-center">
+                            {(() => {
+                              const txHash = txHashByRecord.get(
+                                `${record.recordType.toLowerCase()}-${String(record.id)}`,
+                              );
+
+                              return txHash ? (
+                                <a
+                                  href={`https://sepolia.etherscan.io/tx/${txHash}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary transition-colors hover:border-primary/30 hover:bg-primary/10"
+                                >
+                                  Verify
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              ) : (
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground/70">
+                                  Not synced
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="px-4 py-4 text-right">
                             <div className="flex items-center justify-end gap-2">
