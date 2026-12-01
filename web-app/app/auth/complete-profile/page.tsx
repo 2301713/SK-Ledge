@@ -16,9 +16,7 @@ import {
 import {
   BATANGAS_BARANGAYS_BY_MUNICIPALITY,
   BATANGAS_MUNICIPALITIES,
-  type BarangayMunicipality,
   canonicalizeBarangay,
-  isCanonicalBarangay,
 } from "@/lib/batangasBarangays";
 import LogoLoader from "@/components/LogoLoader";
 import Select from "@/components/ui/Select";
@@ -34,9 +32,13 @@ export default function CompleteProfilePage() {
   const [userEmail, setUserEmail] = useState("");
   const [isSessionReady, setIsSessionReady] = useState(false);
   const [hasCheckedAuth, setHasCheckedAuth] = useState(false);
-  const [selectedMunicipality, setSelectedMunicipality] = useState<
-    BarangayMunicipality | ""
-  >("");
+  const [selectedMunicipality, setSelectedMunicipality] = useState("");
+  const [municipalities, setMunicipalities] = useState<string[]>([
+    ...BATANGAS_MUNICIPALITIES,
+  ]);
+  const [registeredBarangays, setRegisteredBarangays] = useState<
+    { name: string; municipality: string }[]
+  >([]);
   const [formData, setFormData] = useState({
     username: "",
     role_type: "SK_Chairperson",
@@ -90,6 +92,65 @@ export default function CompleteProfilePage() {
     };
   }, [router, toast]);
 
+  // Administrators can register barangays from the admin dashboard. Merge them
+  // with the built-in Batangas list so new locations are selectable here.
+  useEffect(() => {
+    let active = true;
+
+    const loadRegisteredBarangays = async () => {
+      const { data, error } = await supabase
+        .from("barangays")
+        .select("name, municipality")
+        .order("name", { ascending: true });
+
+      if (!active) return;
+
+      if (error) {
+        console.error("Failed to load registered barangays:", error.message);
+        return;
+      }
+
+      const rows = (data ?? []).filter(
+        (row: { name: string | null; municipality: string | null }) =>
+          row.name && row.municipality,
+      ) as { name: string; municipality: string }[];
+
+      setRegisteredBarangays(rows);
+      setMunicipalities(
+        [...new Set([...BATANGAS_MUNICIPALITIES, ...rows.map((row) => row.municipality)])].sort(
+          (a, b) => a.localeCompare(b),
+        ),
+      );
+    };
+
+    void loadRegisteredBarangays();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const barangaysForMunicipality = (municipality: string): string[] => {
+    const builtIn =
+      (
+        BATANGAS_BARANGAYS_BY_MUNICIPALITY as Record<
+          string,
+          readonly string[]
+        >
+      )[municipality] ?? [];
+    const added = registeredBarangays
+      .filter((row) => row.municipality === municipality)
+      .map((row) => row.name);
+    const seen = new Set<string>();
+
+    return [...builtIn, ...added].filter((name) => {
+      const key = name.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+
   const isSKRole =
     formData.role_type === "SK_Chairperson" ||
     formData.role_type === "SK_Treasurer";
@@ -131,12 +192,13 @@ export default function CompleteProfilePage() {
       const canonicalBarangay = isSKRole
         ? canonicalizeBarangay(formData.barangay)
         : null;
-      if (
+      const isAllowedBarangay =
         isSKRole &&
-        (!canonicalBarangay ||
-          !isCanonicalBarangay(canonicalBarangay) ||
-          !canonicalBarangay.endsWith(`, ${selectedMunicipality}`))
-      ) {
+        barangaysForMunicipality(selectedMunicipality)
+          .map((barangay) => `${barangay}, ${selectedMunicipality}`)
+          .includes(canonicalBarangay ?? "");
+
+      if (isSKRole && (!canonicalBarangay || !isAllowedBarangay)) {
         throw new Error("Select a valid barangay and municipality.");
       }
 
@@ -322,7 +384,7 @@ export default function CompleteProfilePage() {
                     value={selectedMunicipality}
                     onChange={(municipalityValue) => {
                       const municipality =
-                        BATANGAS_MUNICIPALITIES.find(
+                        municipalities.find(
                           (option) => option === municipalityValue,
                         ) ?? "";
                       setSelectedMunicipality(municipality);
@@ -332,7 +394,7 @@ export default function CompleteProfilePage() {
                     <option value="" disabled>
                       Select your municipality or city
                     </option>
-                    {BATANGAS_MUNICIPALITIES.map((municipality) => (
+                    {municipalities.map((municipality) => (
                       <option key={municipality} value={municipality}>
                         {municipality}
                       </option>
@@ -354,9 +416,7 @@ export default function CompleteProfilePage() {
                     Select your barangay
                   </option>
                   {selectedMunicipality &&
-                    BATANGAS_BARANGAYS_BY_MUNICIPALITY[
-                      selectedMunicipality
-                    ].map((barangay) => {
+                    barangaysForMunicipality(selectedMunicipality).map((barangay) => {
                       const canonical = `${barangay}, ${selectedMunicipality}`;
                       return (
                         <option key={canonical} value={canonical}>

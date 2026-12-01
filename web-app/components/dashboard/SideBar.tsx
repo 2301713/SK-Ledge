@@ -27,6 +27,8 @@ import {
   X,
   Loader2,
   Menu,
+  Layers,
+  MapPin,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -140,7 +142,7 @@ const ROLE_LINKS: Record<
     },
     {
       id: "id_16",
-      label: "Approvals",
+      label: "Confirmations",
       href: "/coa_dashboard/approvals",
       icon: CheckSquare,
     },
@@ -184,6 +186,18 @@ const ROLE_LINKS: Record<
       label: "Approval",
       href: "/admin_dashboard/approval",
       icon: UserCircle,
+    },
+    {
+      id: "id_34",
+      label: "Categories",
+      href: "/admin_dashboard/categories",
+      icon: Layers,
+    },
+    {
+      id: "id_35",
+      label: "Barangays",
+      href: "/admin_dashboard/barangays",
+      icon: MapPin,
     },
   ],
 };

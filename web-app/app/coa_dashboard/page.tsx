@@ -2,8 +2,16 @@
 
 import LogoLoader from "@/components/LogoLoader";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useReadContract } from "wagmi";
+import { useReadContract, useReadContracts } from "wagmi";
+import type { ContractFunctionParameters } from "viem";
 import { CONTRACT_ADDRESS, SK_LEDGE_ABI } from "@/lib/contractConfig";
+import { canonicalizeBarangay } from "@/lib/batangasBarangays";
+import {
+  BATANGAS_DISTRICT_NUMBERS,
+  districtForBarangay,
+  districtForMunicipality,
+  splitCanonicalBarangay,
+} from "@/lib/batangasDistricts";
 import { sumAmountCentavos } from "@/lib/records";
 import { useRecordsSync } from "@/lib/useRecordsSync";
 import SideBar from "@/components/dashboard/SideBar";
@@ -24,6 +32,10 @@ import {
   BadgeCheck,
   PiggyBank,
   CircleAlert,
+  Trophy,
+  Building2,
+  ReceiptText,
+  Loader2,
 } from "lucide-react";
 
 type OnChainRecord = {
@@ -35,6 +47,38 @@ type OnChainRecord = {
   approved: boolean;
 };
 
+interface ProjectRow {
+  id: string;
+  name: string | null;
+  budget: number;
+  barangay: string | null;
+  winning_bidder_name: string | null;
+  status: string | null;
+}
+
+interface RegisteredBarangay {
+  name: string;
+  municipality: string;
+  district: number | null;
+}
+
+interface BarangayOption {
+  canonical: string;
+  name: string;
+  municipality: string;
+  district: number | null;
+  isRegistered: boolean;
+}
+
+type RecordTypeFilter = "all" | "allocation" | "expense" | "award";
+
+const RECORD_TYPE_FILTERS: { value: RecordTypeFilter; label: string }[] = [
+  { value: "all", label: "All Records" },
+  { value: "allocation", label: "Allocations" },
+  { value: "expense", label: "Expenses" },
+  { value: "award", label: "Awards" },
+];
+
 const URGENT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const URGENT_CUTOFF_MS = Date.now() - URGENT_AGE_MS;
 
@@ -43,7 +87,14 @@ export default function COADashboard() {
     useAuthStore();
   const router = useRouter();
   const authAttemptedRef = useRef(false);
-  const [projects, setProjects] = useState<{ id: string; budget: number }[]>([]);
+  const [projects, setProjects] = useState<ProjectRow[]>([]);
+  const [registeredBarangays, setRegisteredBarangays] = useState<
+    RegisteredBarangay[]
+  >([]);
+  const [officialBarangays, setOfficialBarangays] = useState<string[]>([]);
+  const [districtFilter, setDistrictFilter] = useState<"all" | number>("all");
+  const [recordTypeFilter, setRecordTypeFilter] =
+    useState<RecordTypeFilter>("all");
 
   const { records, isLoading: isRecordsLoading } = useRecordsSync({
     enabled: Boolean(currentUser),
@@ -61,27 +112,86 @@ export default function COADashboard() {
     if (!currentUser) return;
 
     let active = true;
-    const fetchProjects = async () => {
-      const { data, error } = await supabase
-        .from("projects")
-        .select("id, budget");
+    const fetchReferenceData = async () => {
+      const [projectsResult, profilesResult, barangaysResult] =
+        await Promise.all([
+          supabase
+            .from("projects")
+            .select(
+              "id, name, budget, barangay, winning_bidder_name, status",
+            ),
+          supabase.from("profiles").select("barangay"),
+          supabase
+            .from("barangays")
+            .select("name, municipality, district")
+            .order("name", { ascending: true }),
+        ]);
 
       if (!active) return;
 
-      if (error) {
-        console.error("Error fetching audit projects:", error.message);
-        return;
+      if (projectsResult.error) {
+        console.error(
+          "Error fetching audit projects:",
+          projectsResult.error.message,
+        );
+      } else {
+        setProjects(
+          (projectsResult.data ?? []).map((project) => ({
+            id: String(project.id),
+            name: project.name ?? null,
+            budget: Number(project.budget) || 0,
+            barangay: project.barangay ?? null,
+            winning_bidder_name: project.winning_bidder_name ?? null,
+            status: project.status ?? null,
+          })),
+        );
       }
 
-      setProjects(
-        (data ?? []).map((project) => ({
-          id: String(project.id),
-          budget: Number(project.budget) || 0,
-        })),
-      );
+      if (profilesResult.error) {
+        console.error(
+          "Error fetching barangay assignments:",
+          profilesResult.error.message,
+        );
+      } else {
+        const canonical = (profilesResult.data ?? []).flatMap(
+          (profile: { barangay: string | null }) => {
+            const resolved = profile.barangay
+              ? canonicalizeBarangay(profile.barangay)
+              : null;
+            return resolved ? [resolved] : [];
+          },
+        );
+        setOfficialBarangays([...new Set(canonical)].sort());
+      }
+
+      if (barangaysResult.error) {
+        console.error(
+          "Error fetching registered barangays:",
+          barangaysResult.error.message,
+        );
+      } else {
+        setRegisteredBarangays(
+          (barangaysResult.data ?? []).flatMap(
+            (row: {
+              name: string | null;
+              municipality: string | null;
+              district: number | null;
+            }) =>
+              row.name && row.municipality
+                ? [
+                    {
+                      name: row.name,
+                      municipality: row.municipality,
+                      district: row.district,
+                    },
+                  ]
+                : [],
+          ),
+        );
+      }
     };
 
-    fetchProjects();
+    void fetchReferenceData();
     return () => {
       active = false;
     };
@@ -111,6 +221,117 @@ export default function COADashboard() {
       remainingBudget: Math.max(totalBudget - approvedAmount, 0),
     };
   }, [onChainRecords, records, projects]);
+
+  const barangayOptions = useMemo<BarangayOption[]>(() => {
+    const merged = new Map<string, BarangayOption>();
+
+    for (const canonical of officialBarangays) {
+      const { barangay, municipality } = splitCanonicalBarangay(canonical);
+      merged.set(canonical, {
+        canonical,
+        name: barangay,
+        municipality,
+        district: districtForBarangay(canonical),
+        isRegistered: false,
+      });
+    }
+
+    for (const row of registeredBarangays) {
+      const canonical = `${row.name}, ${row.municipality}`;
+      if (merged.has(canonical)) continue;
+      merged.set(canonical, {
+        canonical,
+        name: row.name,
+        municipality: row.municipality,
+        district: row.district ?? districtForMunicipality(row.municipality),
+        isRegistered: true,
+      });
+    }
+
+    return [...merged.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [officialBarangays, registeredBarangays]);
+
+  const ceilingCalls = useMemo<
+    ContractFunctionParameters<typeof SK_LEDGE_ABI>[]
+  >(
+    () =>
+      barangayOptions.map((barangay) => ({
+        address: CONTRACT_ADDRESS,
+        abi: SK_LEDGE_ABI,
+        functionName: "allocationCeilings",
+        args: [barangay.canonical],
+      })),
+    [barangayOptions],
+  );
+
+  const allocatedCalls = useMemo<
+    ContractFunctionParameters<typeof SK_LEDGE_ABI>[]
+  >(
+    () =>
+      barangayOptions.map((barangay) => ({
+        address: CONTRACT_ADDRESS,
+        abi: SK_LEDGE_ABI,
+        functionName: "getAllocated",
+        args: [barangay.canonical],
+      })),
+    [barangayOptions],
+  );
+
+  const { data: ceilingsData, isLoading: isCeilingsLoading } = useReadContracts({
+    contracts: ceilingCalls,
+  });
+  const { data: allocatedData } = useReadContracts({
+    contracts: allocatedCalls,
+  });
+
+  const ceilingRows = useMemo(
+    () =>
+      barangayOptions.map((barangay, index) => {
+        const ceilingRaw =
+          (ceilingsData?.[index] as { result?: bigint } | undefined)?.result ??
+          BigInt(0);
+        const allocatedRaw =
+          (allocatedData?.[index] as { result?: bigint } | undefined)?.result ??
+          BigInt(0);
+
+        const ceiling = Number(ceilingRaw) / 100;
+        const allocated = Number(allocatedRaw) / 100;
+        const percentage =
+          ceiling > 0
+            ? Math.min(Math.round((allocated / ceiling) * 100), 100)
+            : 0;
+
+        return {
+          ...barangay,
+          ceiling,
+          allocated,
+          percentage,
+          isConfigured: ceiling > 0,
+        };
+      }),
+    [barangayOptions, ceilingsData, allocatedData],
+  );
+
+  const filteredCeilingRows = useMemo(
+    () =>
+      districtFilter === "all"
+        ? ceilingRows
+        : ceilingRows.filter((row) => row.district === districtFilter),
+    [ceilingRows, districtFilter],
+  );
+
+  const awardWinners = useMemo(
+    () => projects.filter((project) => Boolean(project.winning_bidder_name)),
+    [projects],
+  );
+
+  const filteredRecords = useMemo(() => {
+    const matching = records.filter(
+      (record) =>
+        recordTypeFilter === "all" || record.record_type === recordTypeFilter,
+    );
+    return [...matching].reverse().slice(0, 10);
+  }, [records, recordTypeFilter]);
 
   const pendingApprovalCount = overview.pendingApprovals;
   const pendingDisbursementCount = overview.pendingDisbursements;
@@ -245,7 +466,7 @@ export default function COADashboard() {
         <PageHeader
           eyebrow="Commission on Audit"
           title="Audit Overview"
-          subtitle={`${today} · ${pendingApprovalCount} pending approvals and ${pendingDisbursementCount} pending disbursements across municipal jurisdictions.`}
+          subtitle={`${today} · ${pendingApprovalCount} pending confirmations and ${pendingDisbursementCount} pending disbursements across municipal jurisdictions.`}
           actions={
             <>
               <button
@@ -253,7 +474,7 @@ export default function COADashboard() {
                 className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgba(1,56,168,0.5)] transition hover:bg-primary/90"
               >
                 <CheckSquare className="h-4 w-4" />
-                Review Approvals
+                Review Confirmations
               </button>
               <button
                 onClick={() => router.push("/coa_dashboard/disbursements")}
@@ -269,7 +490,7 @@ export default function COADashboard() {
         {/* STAT ROW */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
           <StatCard
-            label="Pending Approvals"
+            label="Pending Confirmations"
             value={isChainLoading ? "—" : pendingApprovalCount}
             icon={CheckSquare}
             variant="brand"
@@ -286,7 +507,7 @@ export default function COADashboard() {
             label="Urgent Flags"
             value={isChainLoading ? "—" : urgentFlags}
             icon={AlertCircle}
-            trend="Pending approvals over 7 days old"
+            trend="Pending confirmations over 7 days old"
           />
         </div>
 
@@ -296,7 +517,7 @@ export default function COADashboard() {
             <CardHeader
               eyebrow="Volume Analysis"
               title="Pending Request Volume"
-              subtitle="Approvals vs disbursements awaiting action"
+              subtitle="Confirmations vs disbursements awaiting action"
               action={
                 <span className="rounded-lg border border-border bg-secondary/60 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
                   Live
@@ -305,7 +526,7 @@ export default function COADashboard() {
             />
             <AccountsBarChart
               data={[
-                { label: "Approvals", value: pendingApprovalCount },
+                { label: "Confirmations", value: pendingApprovalCount },
                 { label: "Disbursements", value: pendingDisbursementCount },
               ]}
               highlightIndex={0}
@@ -359,6 +580,263 @@ export default function COADashboard() {
               </div>
             </Card>
           </div>
+        </div>
+
+        {/* BARANGAY BUDGET CEILINGS */}
+        <Card>
+          <CardHeader
+            eyebrow="Ceilings"
+            title="Barangay Budget Ceilings"
+            subtitle="Funding caps set by SK Treasurers, filterable by Batangas legislative district."
+            action={
+              <span className="rounded-lg border border-border bg-secondary/60 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
+                Live on-chain
+              </span>
+            }
+          />
+
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setDistrictFilter("all")}
+              className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-widest transition ${
+                districtFilter === "all"
+                  ? "bg-primary text-white shadow-sm"
+                  : "border border-border bg-white text-secondary-foreground hover:bg-secondary"
+              }`}
+            >
+              All Districts
+            </button>
+            {BATANGAS_DISTRICT_NUMBERS.map((number) => (
+              <button
+                key={number}
+                type="button"
+                onClick={() => setDistrictFilter(number)}
+                className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-widest transition ${
+                  districtFilter === number
+                    ? "bg-primary text-white shadow-sm"
+                    : "border border-border bg-white text-secondary-foreground hover:bg-secondary"
+                }`}
+              >
+                District {number}
+              </button>
+            ))}
+          </div>
+
+          <div className="overflow-x-auto">
+            {isCeilingsLoading ? (
+              <div className="flex items-center justify-center gap-3 py-12 text-secondary-foreground">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                <p className="text-sm">Loading barangay ceilings...</p>
+              </div>
+            ) : filteredCeilingRows.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-12 text-center">
+                <Building2 className="h-9 w-9 text-secondary-foreground/30" />
+                <p className="text-sm font-bold text-secondary-foreground">
+                  No barangays match this district.
+                </p>
+                <p className="text-xs text-secondary-foreground">
+                  Ceilings appear once an SK Treasurer sets one for a barangay.
+                </p>
+              </div>
+            ) : (
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
+                    <th className="px-4 py-3">Barangay</th>
+                    <th className="px-4 py-3">District</th>
+                    <th className="px-4 py-3 text-right">Ceiling Cap</th>
+                    <th className="px-4 py-3 text-right">Allocated</th>
+                    <th className="min-w-[180px] px-4 py-3">Utilization</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredCeilingRows.map((row) => (
+                    <tr
+                      key={row.canonical}
+                      className="transition-colors hover:bg-secondary/50"
+                    >
+                      <td className="px-4 py-3.5">
+                        <p className="font-bold text-primary-foreground">
+                          {row.name}
+                        </p>
+                        <p className="text-[11px] text-secondary-foreground">
+                          {row.municipality}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5 text-secondary-foreground">
+                        {row.district
+                          ? `District ${row.district}`
+                          : "Unassigned"}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-bold text-primary-foreground tabular-nums">
+                        {row.isConfigured
+                          ? formatCurrency(row.ceiling)
+                          : "Not Set"}
+                      </td>
+                      <td className="px-4 py-3.5 text-right tabular-nums text-secondary-foreground">
+                        {formatCurrency(row.allocated)}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-2">
+                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
+                            <div
+                              className={`h-full rounded-full ${
+                                row.percentage >= 90
+                                  ? "bg-danger"
+                                  : row.percentage >= 70
+                                    ? "bg-pending"
+                                    : "bg-success"
+                              }`}
+                              style={{ width: `${row.percentage}%` }}
+                            />
+                          </div>
+                          <span className="w-10 text-right text-[11px] font-bold text-secondary-foreground">
+                            {row.percentage}%
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </Card>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* AWARD WINNERS */}
+          <Card>
+            <CardHeader
+              eyebrow="Procurement"
+              title="Recent Award Winners"
+              subtitle="Projects awarded to a winning bidder by SK Chairpersons."
+            />
+
+            <div className="space-y-3">
+              {awardWinners.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 py-10 text-center">
+                  <Trophy className="h-9 w-9 text-secondary-foreground/30" />
+                  <p className="text-sm font-bold text-secondary-foreground">
+                    No award winners yet.
+                  </p>
+                  <p className="text-xs text-secondary-foreground">
+                    Awarded bids will appear here for audit review.
+                  </p>
+                </div>
+              ) : (
+                awardWinners.slice(0, 6).map((project) => (
+                  <div
+                    key={project.id}
+                    className="flex items-start gap-3 rounded-xl border border-border bg-secondary/30 p-3"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-tertiary/20 text-tertiary">
+                      <Trophy className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-primary-foreground">
+                        {project.name || "Untitled project"}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-secondary-foreground">
+                        Winner:{" "}
+                        <span className="font-bold text-primary-foreground">
+                          {project.winning_bidder_name}
+                        </span>
+                        {project.barangay ? ` · ${project.barangay}` : ""}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm font-bold tabular-nums text-primary-foreground">
+                      {formatCurrency(project.budget)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </Card>
+
+          {/* LEDGER TRANSACTIONS */}
+          <Card>
+            <CardHeader
+              eyebrow="Ledger"
+              title="Transactions"
+              subtitle="Filter the recorded transactions by allocation, expense, or award."
+            />
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              {RECORD_TYPE_FILTERS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setRecordTypeFilter(option.value)}
+                  className={`rounded-xl px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest transition ${
+                    recordTypeFilter === option.value
+                      ? "bg-primary text-white shadow-sm"
+                      : "border border-border bg-white text-secondary-foreground hover:bg-secondary"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              {isRecordsLoading ? (
+                <div className="flex items-center justify-center gap-3 py-10 text-secondary-foreground">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <p className="text-sm">Loading ledger records...</p>
+                </div>
+              ) : filteredRecords.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 py-10 text-center">
+                  <ReceiptText className="h-9 w-9 text-secondary-foreground/30" />
+                  <p className="text-sm font-bold text-secondary-foreground">
+                    No records match this filter.
+                  </p>
+                </div>
+              ) : (
+                filteredRecords.map((record, index) => (
+                  <div
+                    key={
+                      record.id ??
+                      `${record.record_type}-${record.created_at ?? index}`
+                    }
+                    className="flex items-center gap-3 rounded-xl border border-border bg-secondary/30 p-3"
+                  >
+                    <span
+                      className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                        record.record_type === "allocation"
+                          ? "bg-primary/10 text-primary"
+                          : record.record_type === "expense"
+                            ? "bg-tertiary/30 text-primary-foreground"
+                            : "bg-success/10 text-success"
+                      }`}
+                    >
+                      {record.record_type}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-primary-foreground">
+                        {record.purpose || record.payee || "Untitled record"}
+                      </p>
+                      <p className="truncate text-[11px] text-secondary-foreground">
+                        {record.barangay || "Unassigned"}
+                        {record.created_at
+                          ? ` · ${new Date(
+                              record.created_at,
+                            ).toLocaleDateString("en-PH", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })}`
+                          : ""}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm font-bold tabular-nums text-primary-foreground">
+                      {formatCurrency(Number(record.amount) / 100)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </Card>
         </div>
       </main>
     </div>

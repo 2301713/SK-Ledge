@@ -23,7 +23,10 @@ import {
 import SideBar from '@/components/dashboard/SideBar';
 import { supabase } from '@/lib/supabase';
 import { UserAccount } from '@/lib/useAuthStore';
-import { PROJECT_CATEGORIES } from '@/lib/dummyData';
+import {
+  DEFAULT_PROJECT_CATEGORIES,
+  fetchCategories,
+} from '@/lib/categories';
 import TopBar from '@/components/dashboard/ui/TopBar';
 import PageHeader from '@/components/dashboard/ui/PageHeader';
 import { Card, CardHeader } from '@/components/dashboard/ui/Card';
@@ -91,6 +94,19 @@ export default function ProjectsPage() {
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [reviewProject, setReviewProject] = useState<Project | null>(null);
+  const [categories, setCategories] = useState<string[]>([
+    ...DEFAULT_PROJECT_CATEGORIES,
+  ]);
+
+  useEffect(() => {
+    let active = true;
+    void fetchCategories('project').then((names) => {
+      if (active) setCategories(names);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchProjects = async (assignedBarangay: string | null) => {
     // Projects are public for bidding, but this dashboard is barangay-scoped:
@@ -329,7 +345,7 @@ export default function ProjectsPage() {
                     <option value="" disabled>
                       Select category...
                     </option>
-                    {PROJECT_CATEGORIES.map((cat) => (
+                    {categories.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>

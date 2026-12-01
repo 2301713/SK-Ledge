@@ -34,6 +34,10 @@ import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import Select from "@/components/ui/Select";
 import AmountPreview from "@/components/AmountPreview";
 import { describePesoInput } from "@/lib/money";
+import {
+  DEFAULT_EXPENSE_CATEGORIES,
+  fetchCategories,
+} from "@/lib/categories";
 
 const STEPS = [
   { n: 1, label: "Project" },
@@ -60,7 +64,12 @@ export default function AllocateFundsForm({
 }) {
   const [currentStep, setCurrentStep] = useState(1);
   const [programName, setProgramName] = useState("");
-  const [category, setCategory] = useState("Health & Sports");
+  const [category, setCategory] = useState(
+    DEFAULT_EXPENSE_CATEGORIES[0] ?? "",
+  );
+  const [categories, setCategories] = useState<string[]>([
+    ...DEFAULT_EXPENSE_CATEGORIES,
+  ]);
   const [amountPhp, setAmountPhp] = useState("");
   const [isSuccess, setIsSuccess] = useState(false);
   const [formError, setFormError] = useState("");
@@ -72,6 +81,16 @@ export default function AllocateFundsForm({
   const chainId = useChainId();
   const { switchChain } = useSwitchChain();
   const toast = useToast();
+
+  useEffect(() => {
+    let active = true;
+    void fetchCategories("expense").then((names) => {
+      if (active) setCategories(names);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const pendingSubmissionRef = useRef<{
     barangay: string;
@@ -387,12 +406,11 @@ export default function AllocateFundsForm({
                   value={category}
                   onChange={(nextCategory) => setCategory(nextCategory)}
                 >
-                  <option value="Health & Sports">Health & Sports</option>
-                  <option value="Education & Training">Education & Training</option>
-                  <option value="Environmental Protection">Environmental Protection</option>
-                  <option value="Youth Empowerment">Youth Empowerment</option>
-                  <option value="Disaster Relief">Disaster Relief</option>
-                  <option value="Administrative">Administrative</option>
+                  {categories.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
                 </Select>
               </div>
 

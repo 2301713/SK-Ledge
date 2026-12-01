@@ -10,7 +10,8 @@ import { Card, CardHeader } from "@/components/dashboard/ui/Card";
 import StatusBadge from "@/components/dashboard/ui/StatusBadge";
 import { supabase } from "@/lib/supabase";
 import { UserAccount } from "../types";
-import { Check, CheckSquare, ClipboardList, Loader2, ShieldCheck, ExternalLink } from "lucide-react";
+import { Check, CheckSquare, ClipboardList, FileText, Loader2, ShieldCheck, ExternalLink } from "lucide-react";
+import RecordDocumentsModal from "@/components/coa/RecordDocumentsModal";
 import { useAuthStore } from "@/lib/useAuthStore";
 import { useRouter } from "next/navigation";
 import {
@@ -42,7 +43,7 @@ type OnChainRecord = {
 const FILTERS: { value: "all" | "pending" | "approved"; label: string }[] = [
   { value: "all", label: "All" },
   { value: "pending", label: "Pending" },
-  { value: "approved", label: "Approved" },
+  { value: "approved", label: "Confirmed" },
 ];
 
 export default function ApprovalsPage() {
@@ -91,6 +92,9 @@ export default function ApprovalsPage() {
   const [filter, setFilter] = useState<"all" | "pending" | "approved">("all");
   const [actionLoading, setActionLoading] = useState<number | null>(null); // record ID being processed
   const [userBarangay, setUserBarangay] = useState<string | null>(null);
+  const [documentsRecord, setDocumentsRecord] = useState<OnChainRecord | null>(
+    null,
+  );
 
   useEffect(() => {
     const fetchUserProfile = async () => {
@@ -245,8 +249,8 @@ export default function ApprovalsPage() {
 
         <PageHeader
           eyebrow="Commission on Audit"
-          title="Approvals"
-          subtitle="Management ledger & expenditure oversight — authorize requests awaiting COA review."
+          title="Confirmations"
+          subtitle="Management ledger & expenditure oversight — confirm submitted records awaiting COA review."
         />
 
         {/* STAT ROW */}
@@ -259,7 +263,7 @@ export default function ApprovalsPage() {
             trend="Awaiting COA review"
           />
           <StatCard
-            label="Approved"
+            label="Confirmed"
             value={approvedCount}
             icon={CheckSquare}
             trend="Released to the ledger"
@@ -276,7 +280,7 @@ export default function ApprovalsPage() {
         <Card>
           <CardHeader
             eyebrow="On-Chain Review"
-            title="Latest Requests"
+            title="Latest Submissions"
             subtitle="Live records pulled from the Sepolia ledger"
           />
 
@@ -396,36 +400,47 @@ export default function ApprovalsPage() {
                             {record.official.slice(0, 6)}...{record.official.slice(-4)}
                           </td>
                           <td className="px-4 py-4">
-                            <StatusBadge status={record.approved ? "Approved" : "Pending"} />
+                            <StatusBadge status={record.approved ? "Confirmed" : "Pending"} />
                           </td>
                           <td className="px-4 py-4 text-right">
-                            {canApprove ? (
-                              record.approved ? (
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                                  Confirmed
-                                </span>
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setDocumentsRecord(record)}
+                                className="rounded-xl p-2 text-secondary-foreground transition hover:bg-secondary hover:text-primary"
+                                title="View receipts and documents"
+                                aria-label={`View documents for record ${String(record.id)}`}
+                              >
+                                <FileText className="h-4 w-4" />
+                              </button>
+                              {canApprove ? (
+                                record.approved ? (
+                                  <span className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
+                                    Confirmed
+                                  </span>
+                                ) : (
+                                  <button
+                                    onClick={() => handleConfirm(Number(record.id))}
+                                    disabled={
+                                      actionLoading === Number(record.id) ||
+                                      isWritePending ||
+                                      isTxConfirming
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest text-white shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50"
+                                  >
+                                    {actionLoading === Number(record.id) ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      "Confirm"
+                                    )}
+                                  </button>
+                                )
                               ) : (
-                                <button
-                                  onClick={() => handleConfirm(Number(record.id))}
-                                  disabled={
-                                    actionLoading === Number(record.id) ||
-                                    isWritePending ||
-                                    isTxConfirming
-                                  }
-                                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest text-white shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50"
-                                >
-                                  {actionLoading === Number(record.id) ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  ) : (
-                                    "Confirm"
-                                  )}
-                                </button>
-                              )
-                            ) : (
-                              <span className="text-[10px] italic text-secondary-foreground">
-                                COA auditor only
-                              </span>
-                            )}
+                                <span className="text-[10px] italic text-secondary-foreground">
+                                  COA auditor only
+                                </span>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -452,6 +467,16 @@ export default function ApprovalsPage() {
           )}
         </Card>
       </main>
+
+      {documentsRecord ? (
+        <RecordDocumentsModal
+          recordType={documentsRecord.recordType.toLowerCase()}
+          blockchainRecordId={Number(documentsRecord.id)}
+          reference={`Record #${String(documentsRecord.id)}`}
+          barangay={documentsRecord.barangay}
+          onClose={() => setDocumentsRecord(null)}
+        />
+      ) : null}
     </div>
   );
 }

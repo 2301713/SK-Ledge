@@ -977,7 +977,25 @@ for (const identity of BATANGAS_BARANGAY_IDENTITIES) {
 
 export function canonicalizeBarangay(value: string): string | null {
   const key = toBarangayLookupKey(value);
-  return canonicalByKey.get(key) ?? uniqueBarangayByKey.get(key) ?? null;
+  const known = canonicalByKey.get(key) ?? uniqueBarangayByKey.get(key);
+  if (known) return known;
+
+  // Administrators can register barangays that are not in the built-in
+  // registry. Those are stored as "Barangay, Municipality"; accept them as
+  // canonical when the municipality is a known Batangas location.
+  const separator = value.lastIndexOf(",");
+  if (separator === -1) return null;
+
+  const barangay = value.slice(0, separator).trim();
+  const municipality = value.slice(separator + 1).trim();
+  if (
+    !barangay ||
+    !BATANGAS_MUNICIPALITIES.includes(municipality as BarangayMunicipality)
+  ) {
+    return null;
+  }
+
+  return `${barangay}, ${municipality}`;
 }
 
 export function isCanonicalBarangay(value: string): boolean {

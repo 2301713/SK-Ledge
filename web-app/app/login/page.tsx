@@ -389,7 +389,7 @@ function LoginPageContent() {
                 onClick={() => router.push("/register")}
                 className="group inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white transition-all hover:bg-primary/90 active:scale-95 sm:w-auto"
               >
-                Apply Now
+                Register Now
                 <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </button>
             </div>

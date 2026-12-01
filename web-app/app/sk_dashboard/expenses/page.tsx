@@ -21,6 +21,10 @@ import { sepolia } from "wagmi/chains";
 import { CONTRACT_ADDRESS, SK_LEDGE_ABI } from "@/lib/contractConfig";
 import { syncRecord } from "@/lib/syncRecord";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
+import {
+  DEFAULT_EXPENSE_CATEGORIES,
+  fetchCategories,
+} from "@/lib/categories";
 import { sumBarangayCentavos } from "@/lib/spending";
 import Select from "@/components/ui/Select";
 import AmountPreview from "@/components/AmountPreview";
@@ -75,19 +79,6 @@ interface StoredReceipt {
   sha256: string;
   url: string;
 }
-
-const CATEGORIES = [
-  "Sports & Development",
-  "Education",
-  "Health",
-  "Environment",
-  "Governance",
-  "Office Supplies",
-  "Transportation",
-  "Communication",
-  "Utilities",
-  "Other",
-];
 
 const inputClass =
   "w-full rounded-xl border border-border bg-white py-3 pl-10 pr-3 text-sm font-bold text-primary-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
@@ -231,6 +222,19 @@ export default function ExpensesPage() {
   });
 
   const [projects, setProjects] = useState<AbiypProjectOption[]>([]);
+  const [categories, setCategories] = useState<string[]>([
+    ...DEFAULT_EXPENSE_CATEGORIES,
+  ]);
+
+  useEffect(() => {
+    let active = true;
+    void fetchCategories("expense").then((names) => {
+      if (active) setCategories(names);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [receipts, setReceipts] = useState<UploadedFile[]>([]);
   const [storedReceipts, setStoredReceipts] = useState<StoredReceipt[]>([]);
@@ -825,7 +829,7 @@ export default function ExpensesPage() {
                     }
                   >
                     <option value="">Select category</option>
-                    {CATEGORIES.map((category) => (
+                    {categories.map((category) => (
                       <option key={category} value={category}>
                         {category}
                       </option>
