@@ -14,6 +14,7 @@ import { useReadContracts } from "wagmi";
 import type { ContractFunctionParameters } from "viem";
 import { CONTRACT_ADDRESS, SK_LEDGE_ABI } from "@/lib/contractConfig";
 import SetCeilingForm from "@/components/SetCeilingForm";
+import CeilingHistoryList from "@/components/ceiling/CeilingHistoryList";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import {
   Building2,
@@ -475,6 +476,17 @@ export default function CeilingPage() {
             )}
           </div>
         </Card>
+
+        {currentUser?.barangay ? (
+          <Card>
+            <CardHeader
+              eyebrow="Audit trail"
+              title="Ceiling history"
+              subtitle="Every ceiling change recorded on-chain for your barangay, newest first."
+            />
+            <CeilingHistoryList barangay={currentUser.barangay} />
+          </Card>
+        ) : null}
       </main>
     </div>
   );

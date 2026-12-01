@@ -15,6 +15,7 @@ import { useAuthStore } from "@/lib/useAuthStore";
 import { useRecordsSync } from "@/lib/useRecordsSync";
 import { useToast } from "@/lib/useToast";
 import AuditReviewModal from "@/components/coa/AuditReviewModal";
+import RecordDetailsModal from "@/components/coa/RecordDetailsModal";
 import { downloadTablePdf } from "@/lib/reportPdf";
 import {
   AUDIT_COMPLIANCE_LABELS,
@@ -23,7 +24,7 @@ import {
 } from "@/lib/audits";
 import {
   Download,
-  Eye,
+  ExternalLink,
   FileText,
   ShieldCheck,
   BadgeCheck,
@@ -69,6 +70,8 @@ export default function DisbursementsPage() {
   const [page, setPage] = useState(1);
   const [audits, setAudits] = useState<Record<string, ExpenseAudit>>({});
   const [selectedExpense, setSelectedExpense] =
+    useState<DisbursementItem | null>(null);
+  const [detailsExpense, setDetailsExpense] =
     useState<DisbursementItem | null>(null);
   const router = useRouter();
   const authAttemptedRef = useRef(false);
@@ -455,24 +458,30 @@ export default function DisbursementsPage() {
               </div>
             ) : (
               <>
-                <table className="w-full text-left">
+                <table className="w-full min-w-[720px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-border text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                      <th className="px-4 py-3">DV Reference</th>
+                      <th className="whitespace-nowrap px-4 py-3">DV Reference</th>
                       <th className="px-4 py-3">Payee / Entity</th>
-                      <th className="px-4 py-3">Category</th>
-                      <th className="px-4 py-3 text-right">Amount</th>
-                      <th className="px-4 py-3 text-center">Docs Status</th>
-                      <th className="px-4 py-3 text-right">Audit Action</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-right">Amount</th>
+                      <th className="whitespace-nowrap px-4 py-3">Docs Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {paged.map((item) => (
                       <tr
                         key={item.recordId ?? item.id}
-                        className="transition-colors hover:bg-secondary/50"
+                        tabIndex={0}
+                        onClick={() => setDetailsExpense(item)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            setDetailsExpense(item);
+                          }
+                        }}
+                        className="cursor-pointer transition-colors hover:bg-secondary/50 focus:bg-secondary/50 focus:outline-none"
                       >
-                        <td className="px-4 py-4 align-middle">
+                        <td className="whitespace-nowrap px-4 py-4 align-middle">
                           <div className="flex items-center gap-3">
                             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-secondary-foreground">
                               <FileText className="h-4 w-4" />
@@ -488,28 +497,22 @@ export default function DisbursementsPage() {
                           </div>
                         </td>
 
-                        <td className="px-4 py-4 align-middle">
-                          <p className="text-sm font-bold text-primary-foreground">
+                        <td className="max-w-[240px] px-4 py-4 align-middle">
+                          <p className="truncate text-sm font-bold text-primary-foreground">
                             {item.payee}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-secondary-foreground">
+                          <p className="truncate text-[11px] text-secondary-foreground">
                             {item.brgy}
                           </p>
                         </td>
 
-                        <td className="px-4 py-4 align-middle">
-                          <span className="inline-flex whitespace-nowrap rounded-lg border border-border bg-secondary/60 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                            {item.category}
-                          </span>
-                        </td>
-
-                        <td className="px-4 py-4 align-middle text-right">
+                        <td className="whitespace-nowrap px-4 py-4 align-middle text-right">
                           <span className="text-sm font-bold tracking-tight text-primary-foreground tabular-nums">
                             {formatCurrency(item.amount)}
                           </span>
                         </td>
 
-                        <td className="px-4 py-4 align-middle text-center">
+                        <td className="whitespace-nowrap px-4 py-4 align-middle">
                           <StatusBadge status={item.compliance} />
                           {item.audit ? (
                             <p className="mt-1 text-[10px] font-medium text-secondary-foreground">
@@ -520,30 +523,6 @@ export default function DisbursementsPage() {
                               )}
                             </p>
                           ) : null}
-                        </td>
-
-                        <td className="px-4 py-4 align-middle text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedExpense(item)}
-                              disabled={!item.recordId}
-                              className="rounded-xl p-2 text-secondary-foreground transition hover:bg-success/10 hover:text-success disabled:cursor-not-allowed disabled:opacity-40"
-                              title="Review Vouchers"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedExpense(item)}
-                              disabled={!item.recordId}
-                              className="inline-flex items-center justify-center whitespace-nowrap rounded-xl bg-primary px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                              {item.audit
-                                ? `Re-audit · ${AUDIT_STATUS_LABELS[item.audit.status]}`
-                                : "Audit"}
-                            </button>
-                          </div>
                         </td>
                       </tr>
                     ))}
@@ -572,6 +551,80 @@ export default function DisbursementsPage() {
           </div>
         </Card>
       </main>
+
+      {detailsExpense ? (
+        <RecordDetailsModal
+          eyebrow="Disbursement voucher"
+          title={detailsExpense.id}
+          subtitle={`${detailsExpense.payee} · ${detailsExpense.brgy}`}
+          onClose={() => setDetailsExpense(null)}
+          rows={[
+            { label: "Payee / Entity", value: detailsExpense.payee },
+            { label: "Barangay", value: detailsExpense.brgy },
+            { label: "Category", value: detailsExpense.category },
+            {
+              label: "Amount",
+              value: formatCurrency(detailsExpense.amount),
+            },
+            { label: "Date submitted", value: detailsExpense.dateSubmitted },
+            { label: "Purpose", value: detailsExpense.purpose },
+            {
+              label: "Documents",
+              value: <StatusBadge status={detailsExpense.compliance} />,
+            },
+            {
+              label: "Audit status",
+              value: detailsExpense.audit
+                ? AUDIT_STATUS_LABELS[detailsExpense.audit.status]
+                : "Not reviewed",
+            },
+            {
+              label: "Findings",
+              value: detailsExpense.audit?.findings || "No findings recorded",
+            },
+            {
+              label: "Blockchain",
+              value: detailsExpense.txHash ? (
+                <a
+                  href={`https://sepolia.etherscan.io/tx/${detailsExpense.txHash}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-bold text-primary underline"
+                >
+                  View transaction
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              ) : (
+                <span className="text-secondary-foreground">
+                  Not synced to a transaction
+                </span>
+              ),
+            },
+          ]}
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={() => setDetailsExpense(null)}
+                className="inline-flex items-center rounded-xl border border-border bg-white px-4 py-2 text-xs font-bold text-primary-foreground transition hover:bg-secondary"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={!detailsExpense.recordId}
+                onClick={() => {
+                  setSelectedExpense(detailsExpense);
+                  setDetailsExpense(null);
+                }}
+                className="inline-flex items-center rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {detailsExpense.audit ? "Re-audit vouchers" : "Review vouchers"}
+              </button>
+            </>
+          }
+        />
+      ) : null}
 
       {selectedExpense?.recordId ? (
         <AuditReviewModal

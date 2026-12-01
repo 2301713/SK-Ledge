@@ -19,6 +19,7 @@ import PageHeader from "@/components/dashboard/ui/PageHeader";
 import StatCard from "@/components/dashboard/ui/StatCard";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
 import TablePager from "@/components/dashboard/ui/TablePager";
+import CeilingHistoryModal from "@/components/ceiling/CeilingHistoryModal";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/lib/useAuthStore";
@@ -71,6 +72,7 @@ export default function COADashboard() {
   const [officialBarangays, setOfficialBarangays] = useState<string[]>([]);
   const [districtFilter, setDistrictFilter] = useState<"all" | number>("all");
   const [ceilingPage, setCeilingPage] = useState(1);
+  const [historyBarangay, setHistoryBarangay] = useState<string | null>(null);
 
   const { records, isLoading: isRecordsLoading } = useRecordsSync({
     enabled: Boolean(currentUser),
@@ -512,6 +514,7 @@ export default function COADashboard() {
                     <th className="px-4 py-3 text-right">Ceiling Cap</th>
                     <th className="px-4 py-3 text-right">Allocated</th>
                     <th className="min-w-[180px] px-4 py-3">Utilization</th>
+                    <th className="px-4 py-3 text-right">History</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -560,6 +563,15 @@ export default function COADashboard() {
                           </span>
                         </div>
                       </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setHistoryBarangay(row.canonical)}
+                          className="rounded-xl border border-border bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-secondary-foreground transition hover:bg-secondary hover:text-primary"
+                        >
+                          History
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -576,8 +588,14 @@ export default function COADashboard() {
             label="barangays"
           />
         </Card>
-
       </main>
+
+      {historyBarangay ? (
+        <CeilingHistoryModal
+          barangay={historyBarangay}
+          onClose={() => setHistoryBarangay(null)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { UserAccount } from "../types";
 import { Check, CheckSquare, ClipboardList, FileText, Loader2, ShieldCheck, ExternalLink } from "lucide-react";
 import RecordDocumentsModal from "@/components/coa/RecordDocumentsModal";
+import RecordDetailsModal from "@/components/coa/RecordDetailsModal";
 import { useAuthStore } from "@/lib/useAuthStore";
 import { useRouter } from "next/navigation";
 import {
@@ -100,6 +101,7 @@ export default function ApprovalsPage() {
   const [documentsRecord, setDocumentsRecord] = useState<OnChainRecord | null>(
     null,
   );
+  const [detailsRecordId, setDetailsRecordId] = useState<number | null>(null);
 
   const { records: ledgerRecords } = useRecordsSync({
     enabled: Boolean(currentUser),
@@ -226,6 +228,14 @@ export default function ApprovalsPage() {
     (currentPage - 1) * RECORD_PAGE_SIZE,
     currentPage * RECORD_PAGE_SIZE,
   );
+
+  // Read the modal record from the live list so it reflects a confirmation as
+  // soon as the chain refetches.
+  const detailsRecord =
+    detailsRecordId === null
+      ? null
+      : (records.find((record) => Number(record.id) === detailsRecordId) ??
+        null);
 
   const pendingCount = barangayRecords.filter((r) => !r.approved).length;
   const approvedCount = barangayRecords.filter((r) => r.approved).length;
@@ -399,32 +409,33 @@ export default function ApprovalsPage() {
                     </p>
                   </div>
                 ) : (
-                  <table className="w-full min-w-[1040px] text-left text-sm">
+                  <table className="w-full min-w-[720px] text-left text-sm">
                     <thead>
                       <tr className="border-b border-border text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                        <th className="whitespace-nowrap px-4 py-3">ID</th>
-                        <th className="whitespace-nowrap px-4 py-3">Type</th>
-                        <th className="whitespace-nowrap px-4 py-3">Barangay</th>
+                        <th className="whitespace-nowrap px-4 py-3">Reference</th>
                         <th className="px-4 py-3">Purpose</th>
                         <th className="whitespace-nowrap px-4 py-3 text-right">Amount</th>
-                        <th className="whitespace-nowrap px-4 py-3">Official</th>
                         <th className="whitespace-nowrap px-4 py-3">Status</th>
-                        <th className="whitespace-nowrap px-4 py-3 text-center">Blockchain</th>
-                        <th className="whitespace-nowrap px-4 py-3 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
                       {pagedRecords.map((record) => (
                         <tr
                           key={Number(record.id)}
-                          className="transition-colors hover:bg-secondary/50"
+                          tabIndex={0}
+                          onClick={() => setDetailsRecordId(Number(record.id))}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setDetailsRecordId(Number(record.id));
+                            }
+                          }}
+                          className="cursor-pointer transition-colors hover:bg-secondary/50 focus:bg-secondary/50 focus:outline-none"
                         >
                           <td className="whitespace-nowrap px-4 py-4 align-middle">
-                            <span className="font-mono text-sm">#{String(record.id)}</span>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-4 align-middle">
+                            <p className="font-mono text-sm">#{String(record.id)}</p>
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                 record.recordType === "Allocation"
                                   ? "bg-primary/10 text-primary"
                                   : record.recordType === "Expense"
@@ -435,11 +446,11 @@ export default function ApprovalsPage() {
                               {record.recordType}
                             </span>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-4 align-middle text-sm">
-                            {record.barangay}
-                          </td>
-                          <td className="max-w-[220px] truncate px-4 py-4 align-middle text-sm">
-                            {record.purpose}
+                          <td className="max-w-[260px] px-4 py-4 align-middle">
+                            <p className="truncate text-sm">{record.purpose}</p>
+                            <p className="truncate text-[11px] text-secondary-foreground">
+                              {record.barangay}
+                            </p>
                           </td>
                           <td className="whitespace-nowrap px-4 py-4 align-middle text-right font-mono text-sm font-bold">
                             ₱
@@ -448,74 +459,8 @@ export default function ApprovalsPage() {
                               { minimumFractionDigits: 2, maximumFractionDigits: 2 },
                             )}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-4 align-middle font-mono text-xs text-secondary-foreground">
-                            {record.official.slice(0, 6)}...{record.official.slice(-4)}
-                          </td>
                           <td className="whitespace-nowrap px-4 py-4 align-middle">
                             <StatusBadge status={record.approved ? "Confirmed" : "Pending"} />
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-4 text-center align-middle">
-                            {(() => {
-                              const txHash = txHashByRecord.get(
-                                `${record.recordType.toLowerCase()}-${String(record.id)}`,
-                              );
-
-                              return txHash ? (
-                                <a
-                                  href={`https://sepolia.etherscan.io/tx/${txHash}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary transition-colors hover:border-primary/30 hover:bg-primary/10"
-                                >
-                                  Verify
-                                  <ExternalLink className="h-3 w-3" />
-                                </a>
-                              ) : (
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground/70">
-                                  Not synced
-                                </span>
-                              );
-                            })()}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-4 text-right align-middle">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setDocumentsRecord(record)}
-                                className="rounded-xl p-2 text-secondary-foreground transition hover:bg-secondary hover:text-primary"
-                                title="View receipts and documents"
-                                aria-label={`View documents for record ${String(record.id)}`}
-                              >
-                                <FileText className="h-4 w-4" />
-                              </button>
-                              {canApprove ? (
-                                record.approved ? (
-                                  <span className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                                    Confirmed
-                                  </span>
-                                ) : (
-                                  <button
-                                    onClick={() => handleConfirm(Number(record.id))}
-                                    disabled={
-                                      actionLoading === Number(record.id) ||
-                                      isWritePending ||
-                                      isTxConfirming
-                                    }
-                                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest text-white shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50"
-                                  >
-                                    {actionLoading === Number(record.id) ? (
-                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                    ) : (
-                                      "Confirm"
-                                    )}
-                                  </button>
-                                )
-                              ) : (
-                                <span className="text-[10px] italic text-secondary-foreground">
-                                  COA auditor only
-                                </span>
-                              )}
-                            </div>
                           </td>
                         </tr>
                       ))}
@@ -551,6 +496,114 @@ export default function ApprovalsPage() {
           )}
         </Card>
       </main>
+
+      {detailsRecord
+        ? (() => {
+            const txHash = txHashByRecord.get(
+              `${detailsRecord.recordType.toLowerCase()}-${String(detailsRecord.id)}`,
+            );
+            const isBusy =
+              actionLoading === Number(detailsRecord.id) ||
+              isWritePending ||
+              isTxConfirming;
+
+            return (
+              <RecordDetailsModal
+                eyebrow="On-chain record"
+                title={`Record #${String(detailsRecord.id)}`}
+                subtitle={`${detailsRecord.recordType} · ${detailsRecord.barangay}`}
+                onClose={() => setDetailsRecordId(null)}
+                rows={[
+                  { label: "Record type", value: detailsRecord.recordType },
+                  { label: "Barangay", value: detailsRecord.barangay },
+                  { label: "Purpose", value: detailsRecord.purpose },
+                  {
+                    label: "Amount",
+                    value: `₱${(Number(detailsRecord.amount) / 100).toLocaleString(
+                      undefined,
+                      {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      },
+                    )}`,
+                  },
+                  {
+                    label: "Official wallet",
+                    value: (
+                      <span className="break-all font-mono text-xs">
+                        {detailsRecord.official}
+                      </span>
+                    ),
+                  },
+                  {
+                    label: "Status",
+                    value: (
+                      <StatusBadge
+                        status={
+                          detailsRecord.approved ? "Confirmed" : "Pending"
+                        }
+                      />
+                    ),
+                  },
+                  {
+                    label: "Blockchain",
+                    value: txHash ? (
+                      <a
+                        href={`https://sepolia.etherscan.io/tx/${txHash}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 font-bold text-primary underline"
+                      >
+                        View transaction
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    ) : (
+                      <span className="text-secondary-foreground">
+                        Not synced to a transaction
+                      </span>
+                    ),
+                  },
+                ]}
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setDocumentsRecord(detailsRecord)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-xs font-bold text-primary-foreground transition hover:bg-secondary"
+                    >
+                      <FileText className="h-4 w-4" />
+                      View documents
+                    </button>
+                    {canApprove ? (
+                      detailsRecord.approved ? (
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
+                          Confirmed
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleConfirm(Number(detailsRecord.id))}
+                          disabled={isBusy}
+                          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-primary/90 disabled:opacity-50"
+                        >
+                          {actionLoading === Number(detailsRecord.id) ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            "Confirm on-chain"
+                          )}
+                        </button>
+                      )
+                    ) : (
+                      <span className="text-[10px] italic text-secondary-foreground">
+                        COA auditor only
+                      </span>
+                    )}
+                  </>
+                }
+              />
+            );
+          })()
+        : null}
 
       {documentsRecord ? (
         <RecordDocumentsModal
