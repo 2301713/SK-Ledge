@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   ShieldCheck,
   XCircle,
+  BookOpen,
 } from 'lucide-react';
 
 import SideBar from '@/components/dashboard/SideBar';
@@ -39,8 +40,14 @@ import {
   PROJECT_STATUS,
 } from '@/lib/projectApproval';
 import ProjectApprovalModal from '@/components/projects/ProjectApprovalModal';
+import ProjectPlanLinkModal from '@/components/projects/ProjectPlanLinkModal';
 import Select from '@/components/ui/Select';
 import AmountPreview from '@/components/AmountPreview';
+import {
+  planDisplayLabel,
+  type AbyipPpa,
+  type CbydpObjective,
+} from '@/lib/projectPlan';
 
 interface Project {
   id: number;
@@ -61,6 +68,8 @@ interface Project {
   rejection_reason?: string | null;
   approval_document_id?: string | null;
   status_updated_at?: string | null;
+  fiscal_year?: number | null;
+  abyip_ppa_id?: string | null;
   approver?: { full_name?: string | null } | null;
 }
 
@@ -91,9 +100,14 @@ export default function ProjectsPage() {
     category: '',
     budget: '',
     fiscal_year: String(new Date().getFullYear()),
+    abyip_ppa_id: '',
   });
   const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [reviewProject, setReviewProject] = useState<Project | null>(null);
+  const [linkProject, setLinkProject] = useState<Project | null>(null);
+  const [ppas, setPpas] = useState<AbyipPpa[]>([]);
+  const [objectives, setObjectives] = useState<CbydpObjective[]>([]);
   const [categories, setCategories] = useState<string[]>([
     ...DEFAULT_PROJECT_CATEGORIES,
   ]);
@@ -124,6 +138,23 @@ export default function ProjectsPage() {
 
     if (!error && data) {
       setProjects(data as Project[]);
+    }
+  };
+
+  const fetchPlans = async () => {
+    try {
+      const response = await fetch('/api/plans', { method: 'GET' });
+      if (!response.ok) return;
+      const body = (await response.json()) as {
+        data?: {
+          cbydp_objectives?: CbydpObjective[];
+          abyip_ppas?: AbyipPpa[];
+        };
+      };
+      setObjectives(body.data?.cbydp_objectives ?? []);
+      setPpas(body.data?.abyip_ppas ?? []);
+    } catch (err) {
+      console.error('Failed to load plan references:', err);
     }
   };
 
@@ -176,6 +207,7 @@ export default function ProjectsPage() {
           });
 
           await fetchProjects(canonicalizeBarangay(profileData.barangay ?? ''));
+          await fetchPlans();
         }
       } catch (err) {
         console.error('Unexpected error loading profile:', err);
@@ -206,46 +238,67 @@ export default function ProjectsPage() {
       return;
     }
 
-    const { error } = await supabase.from('projects').insert([
-      {
-        name: formData.name,
-        category: formData.category,
-        budget: Number(formData.budget),
-        fiscal_year: Number(formData.fiscal_year),
-        status: 'Proposed',
-        proposedBy: currentUser?.full_name,
-        dateProposed: new Date().toISOString(),
-        barangay,
-        location: barangay,
-        // Bidding is opened only after the SK Chairperson records approval.
-        is_open_for_bidding: false,
-        bid_deadline: null,
-      },
-    ]);
+    const budgetYear = Number(formData.fiscal_year);
+    if (!Number.isInteger(budgetYear) || budgetYear < 2000 || budgetYear > 2100) {
+      setFormError('Budget Year must be a whole year from 2000 to 2100.');
+      return;
+    }
 
-    if (!error) {
+    setSubmitting(true);
+    try {
+      const response = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name,
+          category: formData.category,
+          budget: Number(formData.budget),
+          fiscal_year: budgetYear,
+          abyip_ppa_id: formData.abyip_ppa_id || null,
+        }),
+      });
+
+      let body: { error?: string } = {};
+      try {
+        body = (await response.json()) as { error?: string };
+      } catch {
+        // Keep the fallback message when the response is not JSON.
+      }
+
+      if (!response.ok) {
+        setFormError(body.error || 'Failed to submit the project proposal.');
+        return;
+      }
+
       setFormData({
         name: '',
         category: '',
         budget: '',
         fiscal_year: String(new Date().getFullYear()),
+        abyip_ppa_id: '',
       });
-      fetchProjects(barangay);
-    } else {
-      console.error(
-        'Failed to create project:',
-        JSON.stringify(error, null, 2),
-      );
-      setFormError(
-        [
-          `Failed to submit proposal: ${error.message}`,
-          error.hint || error.details || '',
-        ]
-          .filter(Boolean)
-          .join(' '),
-      );
+      await Promise.all([fetchProjects(barangay), fetchPlans()]);
+    } catch (error) {
+      console.error('Failed to create project:', error);
+      setFormError('Failed to submit proposal: network request failed.');
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  const selectedPpa = formData.abyip_ppa_id
+    ? ppas.find((ppa) => ppa.id === formData.abyip_ppa_id) ?? null
+    : null;
+  const selectedObjective =
+    selectedPpa?.cbydp_objective_id != null
+      ? objectives.find(
+          (objective) => objective.id === selectedPpa.cbydp_objective_id,
+        ) ?? null
+      : null;
+  const ppaById = new Map(ppas.map((ppa) => [ppa.id, ppa]));
+  const objectiveById = new Map(
+    objectives.map((objective) => [objective.id, objective]),
+  );
 
   const totalBudget = projects.reduce((s, p) => s + Number(p.budget || 0), 0);
   const openForBidding = projects.filter(isAcceptingBids).length;
@@ -356,30 +409,31 @@ export default function ProjectsPage() {
 
               <div className="space-y-2">
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                  Fiscal Year
+                  Budget Year
                 </label>
                 <div className="relative">
                   <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                     <Calendar className="h-5 w-5 text-secondary-foreground" />
                   </div>
-                  <Select
-                    leading
-                    value={formData.fiscal_year}
-                    onChange={(fiscalYear) =>
-                      setFormData({ ...formData, fiscal_year: fiscalYear })
-                    }
+                  <input
+                    type="number"
                     required
-                  >
-                    {Array.from(
-                      { length: 5 },
-                      (_, index) => new Date().getFullYear() - index,
-                    ).map((year) => (
-                      <option key={year} value={String(year)}>
-                        {year}
-                      </option>
-                    ))}
-                  </Select>
+                    min={2000}
+                    max={2100}
+                    disabled={selectedPpa !== null}
+                    value={formData.fiscal_year}
+                    onChange={(e) =>
+                      setFormData({ ...formData, fiscal_year: e.target.value })
+                    }
+                    className={`${inputClass} disabled:bg-secondary/60`}
+                  />
                 </div>
+                {selectedPpa && (
+                  <p className="text-[11px] text-secondary-foreground">
+                    Set from the selected ABYIP PPA year (
+                    {selectedPpa.budget_year}).
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -403,6 +457,67 @@ export default function ProjectsPage() {
                   />
                 </div>
                 <AmountPreview value={formData.budget} />
+              </div>
+
+              <div className="space-y-2 md:col-span-2">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                  ABYIP PPA Reference (optional)
+                </label>
+                <div className="relative">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                    <BookOpen className="h-5 w-5 text-secondary-foreground" />
+                  </div>
+                  <Select
+                    leading
+                    value={formData.abyip_ppa_id}
+                    onChange={(ppaId) => {
+                      const ppa = ppaId
+                        ? ppas.find((item) => item.id === ppaId) ?? null
+                        : null;
+                      setFormData({
+                        ...formData,
+                        abyip_ppa_id: ppaId,
+                        fiscal_year: ppa
+                          ? String(ppa.budget_year)
+                          : formData.fiscal_year,
+                      });
+                    }}
+                  >
+                    <option value="">No plan link</option>
+                    {ppas.map((ppa) => (
+                      <option key={ppa.id} value={ppa.id}>
+                        {planDisplayLabel(ppa)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                {selectedPpa ? (
+                  <p className="text-[11px] leading-relaxed text-secondary-foreground">
+                    {selectedPpa.reference_code} — {selectedPpa.title} (
+                    {selectedPpa.budget_year}). Budget Year must match this PPA.
+                    {selectedObjective && (
+                      <>
+                        {" "}
+                        CBYDP objective: {selectedObjective.objective} (
+                        {selectedObjective.target_start_year}–
+                        {selectedObjective.target_end_year}).
+                      </>
+                    )}
+                  </p>
+                ) : (
+                  <p className="text-[11px] leading-relaxed text-secondary-foreground">
+                    Optional. Leave unlinked for legacy records or when no
+                    matching plan entry exists. New plan references can be
+                    added in the{' '}
+                    <Link
+                      href="/sk_dashboard/plans"
+                      className="font-bold text-primary hover:underline"
+                    >
+                      Plan Register
+                    </Link>
+                    .
+                  </p>
+                )}
               </div>
             </div>
 
@@ -428,17 +543,25 @@ export default function ProjectsPage() {
 
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold tracking-wide text-white shadow-[0_6px_16px_-6px_rgba(1,56,168,0.5)] transition-all hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/20 active:scale-95 md:w-auto"
+              disabled={submitting}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold tracking-wide text-white shadow-[0_6px_16px_-6px_rgba(1,56,168,0.5)] transition-all hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/20 active:scale-95 disabled:opacity-50 md:w-auto"
             >
               <Plus className="h-4 w-4" />
-              Submit Proposal
+              {submitting ? 'Submitting...' : 'Submit Proposal'}
             </button>
           </form>
         </Card>
 
         {/* PROJECTS LIST */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
-          {projects.map((project) => (
+          {projects.map((project) => {
+            const linkedPpa = project.abyip_ppa_id
+              ? ppaById.get(project.abyip_ppa_id) ?? null
+              : null;
+            const linkedObjective = linkedPpa?.cbydp_objective_id
+              ? objectiveById.get(linkedPpa.cbydp_objective_id) ?? null
+              : null;
+            return (
             <Card
               key={project.id}
               className="transition-all hover:shadow-[0_8px_30px_-12px_rgba(1,56,168,0.25)]"
@@ -452,6 +575,12 @@ export default function ProjectsPage() {
                     <span>{project.category}</span>
                     <span aria-hidden="true">•</span>
                     <span>{formatCurrency(project.budget || 0)}</span>
+                    {project.fiscal_year != null && (
+                      <>
+                        <span aria-hidden="true">•</span>
+                        <span>Budget Year {project.fiscal_year}</span>
+                      </>
+                    )}
                     {project.location && (
                       <>
                         <span aria-hidden="true">•</span>
@@ -472,6 +601,31 @@ export default function ProjectsPage() {
                       </span>
                     )}
                   </div>
+
+                  {linkedPpa ? (
+                    <div className="mt-3 rounded-xl border border-border bg-secondary/40 p-3 text-[11px] leading-relaxed">
+                      <p className="flex items-start gap-1.5 font-bold text-primary-foreground">
+                        <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                        <span>
+                          ABYIP: {linkedPpa.reference_code} — {linkedPpa.title} (
+                          {linkedPpa.budget_year})
+                        </span>
+                      </p>
+                      {linkedObjective && (
+                        <p className="mt-1 text-secondary-foreground">
+                          CBYDP: {linkedObjective.youth_development_concern} —{' '}
+                          {linkedObjective.objective} (
+                          {linkedObjective.target_start_year}–
+                          {linkedObjective.target_end_year})
+                        </p>
+                      )}
+                    </div>
+                  ) : project.abyip_ppa_id ? (
+                    <p className="mt-3 text-[11px] leading-relaxed text-secondary-foreground">
+                      ABYIP plan link recorded, but the plan entry could not be
+                      loaded.
+                    </p>
+                  ) : null}
 
                   {project.status === PROJECT_STATUS.approved && (
                     <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-secondary-foreground">
@@ -534,16 +688,26 @@ export default function ProjectsPage() {
                 {currentUser?.role_type === 'SK_Chairperson' &&
                   project.status !== PROJECT_STATUS.awarded &&
                   project.status !== PROJECT_STATUS.completed && (
-                    <button
-                      type="button"
-                      onClick={() => setReviewProject(project)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-center text-sm font-bold text-primary-foreground transition-all hover:bg-secondary sm:w-auto"
-                    >
-                      <ShieldCheck className="h-4 w-4" />
-                      {project.status === PROJECT_STATUS.proposed
-                        ? 'Record Approval Decision'
-                        : 'Approval Details'}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setLinkProject(project)}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-center text-sm font-bold text-primary-foreground transition-all hover:bg-secondary sm:w-auto"
+                      >
+                        <BookOpen className="h-4 w-4" />
+                        Edit Plan Link
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReviewProject(project)}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-center text-sm font-bold text-primary-foreground transition-all hover:bg-secondary sm:w-auto"
+                      >
+                        <ShieldCheck className="h-4 w-4" />
+                        {project.status === PROJECT_STATUS.proposed
+                          ? 'Record Approval Decision'
+                          : 'Approval Details'}
+                      </button>
+                    </>
                   )}
 
                 {(project.status === PROJECT_STATUS.approved ||
@@ -559,7 +723,8 @@ export default function ProjectsPage() {
                 )}
               </div>
             </Card>
-          ))}
+            );
+          })}
 
           {projects.length === 0 && (
             <Card className="flex flex-col items-center justify-center gap-3 py-16 text-center">
@@ -587,6 +752,22 @@ export default function ProjectsPage() {
                 canonicalizeBarangay(currentUser.barangay ?? '') || null,
               )
             }
+          />
+        )}
+
+        {linkProject && (
+          <ProjectPlanLinkModal
+            project={linkProject}
+            ppas={ppas}
+            objectives={objectives}
+            onClose={() => setLinkProject(null)}
+            onUpdated={() => {
+              setLinkProject(null);
+              void fetchProjects(
+                canonicalizeBarangay(currentUser.barangay ?? '') || null,
+              );
+              void fetchPlans();
+            }}
           />
         )}
       </main>

@@ -1,0 +1,267 @@
+import { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const DOCUMENT_ID = "33333333-3333-4333-8333-333333333333";
+
+const mocks = vi.hoisted(() => ({
+  currentUser: { id: "chair-1" } as { id: string } | null,
+  authError: null as { message?: string } | null,
+  profile: null as Record<string, unknown> | null,
+  profileError: null as { code?: string } | null,
+  document: null as Record<string, unknown> | null,
+  documentError: null as { code?: string } | null,
+  project: null as Record<string, unknown> | null,
+  projectError: null as { code?: string } | null,
+  minutesLink: null as Record<string, unknown> | null,
+  resolutionLink: null as Record<string, unknown> | null,
+  linkError: null as { code?: string } | null,
+  signedUrl: "https://example.supabase.co/storage/v1/object/sign/file" as
+    | string
+    | null,
+  signedUrlError: null as { message?: string } | null,
+  signedUrlRequests: [] as string[],
+  removals: [] as string[],
+  removeError: null as { message?: string } | null,
+  deletes: [] as string[],
+  deleteError: null as { code?: string } | null,
+}));
+
+vi.mock("@supabase/supabase-js", () => {
+  const makeBuilder = (table: string) => {
+    const filters: Record<string, unknown> = {};
+    let deleting = false;
+
+    const resolve = () => {
+      if (deleting) {
+        mocks.deletes.push(String(filters.id));
+        return { data: null, error: mocks.deleteError };
+      }
+
+      if (table === "profiles") {
+        return { data: mocks.profile, error: mocks.profileError };
+      }
+      if (table === "documents") {
+        return { data: mocks.document, error: mocks.documentError };
+      }
+      if (table === "projects") {
+        return { data: mocks.project, error: mocks.projectError };
+      }
+      if (table === "project_decisions") {
+        if ("minutes_document_id" in filters) {
+          return { data: mocks.minutesLink, error: mocks.linkError };
+        }
+        return { data: mocks.resolutionLink, error: mocks.linkError };
+      }
+
+      return { data: null, error: null };
+    };
+
+    const builder: Record<string, unknown> = {
+      select: () => builder,
+      eq: (column: string, value: unknown) => {
+        filters[column] = value;
+        return builder;
+      },
+      delete: () => {
+        deleting = true;
+        return builder;
+      },
+      maybeSingle: async () => resolve(),
+      then: (
+        onFulfilled: (value: unknown) => unknown,
+        onRejected?: (reason: unknown) => unknown,
+      ) => Promise.resolve(resolve()).then(onFulfilled, onRejected),
+    };
+
+    return builder;
+  };
+
+  return {
+    createClient: () => ({
+      from: (table: string) => makeBuilder(table),
+      storage: {
+        from: () => ({
+          createSignedUrl: async (path: string) => {
+            mocks.signedUrlRequests.push(path);
+            return {
+              data: mocks.signedUrl ? { signedUrl: mocks.signedUrl } : null,
+              error: mocks.signedUrlError,
+            };
+          },
+          remove: async (paths: string[]) => {
+            mocks.removals.push(...paths);
+            return { data: [], error: mocks.removeError };
+          },
+        }),
+      },
+    }),
+  };
+});
+
+vi.mock("@supabase/ssr", () => ({
+  createServerClient: () => ({
+    auth: {
+      getUser: async () => ({
+        data: { user: mocks.currentUser },
+        error: mocks.authError,
+      }),
+    },
+  }),
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ getAll: () => [], set: () => {} }),
+}));
+
+import { DELETE, GET } from "@/app/api/documents/[id]/route";
+
+async function callGet() {
+  const response = await GET(
+    new NextRequest(`http://localhost/api/documents/${DOCUMENT_ID}`),
+    { params: Promise.resolve({ id: DOCUMENT_ID }) },
+  );
+
+  if (!response) throw new Error("GET returned no response.");
+
+  return { status: response.status, location: response.headers.get("location") };
+}
+
+async function callDelete() {
+  const response = await DELETE(
+    new NextRequest(`http://localhost/api/documents/${DOCUMENT_ID}`, {
+      method: "DELETE",
+    }),
+    { params: Promise.resolve({ id: DOCUMENT_ID }) },
+  );
+
+  if (!response) throw new Error("DELETE returned no response.");
+
+  return { status: response.status, body: await response.json() };
+}
+
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key");
+
+  mocks.currentUser = { id: "chair-1" };
+  mocks.authError = null;
+  mocks.profile = {
+    role_type: "SK_Chairperson",
+    approval_status: "approved",
+    barangay: "Adia",
+  };
+  mocks.profileError = null;
+  mocks.document = {
+    id: DOCUMENT_ID,
+    uploaded_by: "chair-1",
+    storage_path: "chair-1/minutes.pdf",
+    document_kind: "meeting_minutes",
+    project_id: 7,
+  };
+  mocks.documentError = null;
+  mocks.project = {
+    id: 7,
+    barangay: "Adia",
+    location: "Adia, Agoncillo",
+  };
+  mocks.projectError = null;
+  mocks.minutesLink = null;
+  mocks.resolutionLink = null;
+  mocks.linkError = null;
+  mocks.signedUrl = "https://example.supabase.co/storage/v1/object/sign/file";
+  mocks.signedUrlError = null;
+  mocks.signedUrlRequests = [];
+  mocks.removals = [];
+  mocks.removeError = null;
+  mocks.deletes = [];
+  mocks.deleteError = null;
+});
+
+describe("GET /api/documents/[id] decision document access", () => {
+  it("lets the approved Chairperson of the project barangay open minutes", async () => {
+    const { status, location } = await callGet();
+
+    expect(status).toBe(307);
+    expect(location).toBe(mocks.signedUrl);
+    expect(mocks.signedUrlRequests).toEqual(["chair-1/minutes.pdf"]);
+  });
+
+  it.each([
+    ["SK_Treasurer", "approved", "Adia"],
+    ["SK_Federation", "approved", "Adia"],
+    ["Vendor", "approved", "Adia"],
+    ["SK_Chairperson", "pending", "Adia"],
+    ["SK_Chairperson", "approved", "Bagong Sikat"],
+  ])(
+    "rejects role %s with status %s and barangay %s",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+
+      expect(status).toBe(403);
+      expect(mocks.signedUrlRequests).toHaveLength(0);
+    },
+  );
+
+  it("rejects a decision document without a project link", async () => {
+    mocks.document = { ...mocks.document, project_id: null };
+
+    const { status } = await callGet();
+
+    expect(status).toBe(403);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+});
+
+describe("DELETE /api/documents/[id] unfiled decision cleanup", () => {
+  it("removes an unfiled decision file uploaded by the caller", async () => {
+    const { status, body } = await callDelete();
+
+    expect(status).toBe(200);
+    expect(body.data).toEqual({ id: DOCUMENT_ID });
+    expect(mocks.removals).toEqual(["chair-1/minutes.pdf"]);
+    expect(mocks.deletes).toEqual([DOCUMENT_ID]);
+  });
+
+  it("rejects another user's document", async () => {
+    mocks.document = { ...mocks.document, uploaded_by: "other-user" };
+
+    const { status } = await callDelete();
+
+    expect(status).toBe(403);
+    expect(mocks.removals).toHaveLength(0);
+  });
+
+  it("refuses to remove a document already linked to a saved decision", async () => {
+    mocks.minutesLink = { id: "decision-1" };
+
+    const { status, body } = await callDelete();
+
+    expect(status).toBe(409);
+    expect(body.error).toContain("already linked");
+    expect(mocks.removals).toHaveLength(0);
+  });
+
+  it("refuses to remove non-decision documents", async () => {
+    mocks.document = { ...mocks.document, document_kind: "receipt" };
+
+    const { status } = await callDelete();
+
+    expect(status).toBe(403);
+    expect(mocks.removals).toHaveLength(0);
+  });
+
+  it("returns 404 for a missing document", async () => {
+    mocks.document = null;
+
+    const { status } = await callDelete();
+
+    expect(status).toBe(404);
+  });
+});

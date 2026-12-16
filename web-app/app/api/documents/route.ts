@@ -7,6 +7,11 @@ import {
 import { createHash, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import { canonicalizeBarangay } from "@/lib/batangasBarangays";
+import {
+  isProjectDecisionDocumentKind,
+  isProjectLinkedDocumentKind,
+} from "@/lib/projectDecision";
 import {
   isValidBlockchainTxHash,
   RECEIPT_BUCKET,
@@ -25,6 +30,8 @@ const DOCUMENT_KINDS = new Set([
   "liquidation_report",
   "supporting_document",
   "project_approval",
+  "meeting_minutes",
+  "resolution",
 ]);
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,7 +129,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     const { data: profile, error: profileError } = await admin
       .from("profiles")
-      .select("role_type, approval_status")
+      .select("role_type, approval_status, barangay")
       .eq("id", user.id)
       .maybeSingle();
 
@@ -167,6 +174,74 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const documentKind = String(formData.get("document_kind") ?? "receipt");
     if (!DOCUMENT_KINDS.has(documentKind)) {
       return errorResponse("Invalid document kind.", 400);
+    }
+
+    // Project decision evidence is linked to one project so the approval API
+    // can reject files uploaded for another project or by another user.
+    const rawProjectId = String(formData.get("project_id") ?? "").trim();
+    let projectId: number | null = null;
+
+    if (rawProjectId) {
+      if (!/^\d+$/.test(rawProjectId) || Number(rawProjectId) <= 0) {
+        return errorResponse("Invalid project reference.", 400);
+      }
+
+      if (!isProjectLinkedDocumentKind(documentKind)) {
+        return errorResponse(
+          "Project linkage is only valid for project decision documents.",
+          400
+        );
+      }
+
+      if (profile.role_type !== "SK_Chairperson") {
+        return errorResponse(
+          "Forbidden. Only an approved SK Chairperson may file project decision documents.",
+          403
+        );
+      }
+
+      projectId = Number(rawProjectId);
+
+      const { data: project, error: projectError } = await admin
+        .from("projects")
+        .select("id, status, barangay, location")
+        .eq("id", projectId)
+        .maybeSingle();
+
+      if (projectError) {
+        console.error("Failed to verify the project for a document upload.", {
+          code: projectError.code,
+        });
+        return errorResponse("Failed to verify the project.", 500);
+      }
+
+      if (!project) {
+        return errorResponse("Project was not found.", 404);
+      }
+
+      const projectBarangay =
+        canonicalizeBarangay(project.location ?? "") ||
+        canonicalizeBarangay(project.barangay ?? "");
+      const officialBarangay = canonicalizeBarangay(profile.barangay ?? "");
+
+      if (!projectBarangay || projectBarangay !== officialBarangay) {
+        return errorResponse(
+          "Forbidden. The project belongs to a different barangay.",
+          403
+        );
+      }
+
+      if (project.status !== "Proposed") {
+        return errorResponse(
+          `This project is already ${project.status}. Decision documents can only be filed for a Proposed project.`,
+          409
+        );
+      }
+    } else if (isProjectDecisionDocumentKind(documentKind)) {
+      return errorResponse(
+        "A project reference is required for meeting minutes and resolutions.",
+        400
+      );
     }
 
     // Vault documents may be unlinked; expense receipts still supply these.
@@ -241,6 +316,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         blockchain_tx_hash: txHash || null,
         blockchain_record_id: blockchainRecordId,
         expense_id: expenseId || null,
+        project_id: projectId,
         storage_path: storagePath,
         file_name: file.name.slice(0, 200),
         mime_type: file.type,
@@ -248,7 +324,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         sha256,
       })
       .select(
-        "id, file_name, mime_type, size_bytes, sha256, document_kind, record_type, blockchain_tx_hash, blockchain_record_id, expense_id, created_at"
+        "id, file_name, mime_type, size_bytes, sha256, document_kind, record_type, blockchain_tx_hash, blockchain_record_id, expense_id, project_id, created_at"
       )
       .single();
 
@@ -281,6 +357,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           blockchainTxHash: document.blockchain_tx_hash,
           blockchainRecordId: document.blockchain_record_id,
           expenseId: document.expense_id,
+          projectId: document.project_id,
           createdAt: document.created_at,
           url: `/api/documents/${document.id}`,
         },

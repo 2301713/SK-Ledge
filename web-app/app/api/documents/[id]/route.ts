@@ -2,6 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import { canonicalizeBarangay } from "@/lib/batangasBarangays";
+import { isProjectDecisionDocumentKind } from "@/lib/projectDecision";
 import { RECEIPT_BUCKET } from "@/lib/receipts";
 
 export const runtime = "nodejs";
@@ -81,7 +83,7 @@ export async function GET(
     const { user, admin } = auth;
     const { data: document, error: documentError } = await admin
       .from("documents")
-      .select("id, uploaded_by, storage_path")
+      .select("id, uploaded_by, storage_path, document_kind, project_id")
       .eq("id", id)
       .maybeSingle();
 
@@ -96,10 +98,12 @@ export async function GET(
       return errorResponse("Receipt not found.", 404);
     }
 
-    if (document.uploaded_by !== user.id) {
+    const restricted = isProjectDecisionDocumentKind(document.document_kind);
+
+    if (restricted || document.uploaded_by !== user.id) {
       const { data: profile, error: profileError } = await admin
         .from("profiles")
-        .select("role_type, approval_status")
+        .select("role_type, approval_status, barangay")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -120,6 +124,45 @@ export async function GET(
           403
         );
       }
+
+      // Meeting minutes and resolutions are restricted to the approved SK
+      // Chairperson of the project's barangay, even for the uploader.
+      if (restricted) {
+        if (profile.role_type !== "SK_Chairperson" || !document.project_id) {
+          return errorResponse(
+            "Forbidden. You may not view this project decision document.",
+            403
+          );
+        }
+
+        const { data: project, error: projectError } = await admin
+          .from("projects")
+          .select("id, barangay, location")
+          .eq("id", document.project_id)
+          .maybeSingle();
+
+        if (projectError) {
+          console.error("Failed to load decision document project.", {
+            code: projectError.code,
+          });
+          return errorResponse(
+            "Failed to verify document permissions.",
+            500
+          );
+        }
+
+        const projectBarangay =
+          canonicalizeBarangay(project?.location ?? "") ||
+          canonicalizeBarangay(project?.barangay ?? "");
+        const officialBarangay = canonicalizeBarangay(profile.barangay ?? "");
+
+        if (!project || !projectBarangay || projectBarangay !== officialBarangay) {
+          return errorResponse(
+            "Forbidden. You may not view this project decision document.",
+            403
+          );
+        }
+      }
     }
 
     const { data, error } = await admin.storage
@@ -136,6 +179,109 @@ export async function GET(
     return NextResponse.redirect(data.signedUrl);
   } catch (error) {
     console.error("Unexpected receipt lookup failure.", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return errorResponse("Internal server error.", 500);
+  }
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    if (!UUID_RE.test(id)) {
+      return errorResponse("Invalid document reference.", 400);
+    }
+
+    const auth = await getAuthenticatedUser();
+    if ("error" in auth) return auth.error;
+
+    const { user, admin } = auth;
+    const { data: document, error: documentError } = await admin
+      .from("documents")
+      .select("id, uploaded_by, storage_path, document_kind")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (documentError) {
+      console.error("Failed to load document for removal.", {
+        code: documentError.code,
+      });
+      return errorResponse("Failed to load the document.", 500);
+    }
+
+    if (!document) {
+      return errorResponse("Document not found.", 404);
+    }
+
+    if (document.uploaded_by !== user.id) {
+      return errorResponse(
+        "Forbidden. Only the uploader may remove this document.",
+        403
+      );
+    }
+
+    if (!isProjectDecisionDocumentKind(document.document_kind)) {
+      return errorResponse(
+        "Only unfiled meeting minutes and resolutions can be removed.",
+        403
+      );
+    }
+
+    const { data: minutesLink, error: minutesError } = await admin
+      .from("project_decisions")
+      .select("id")
+      .eq("minutes_document_id", id)
+      .maybeSingle();
+
+    const { data: resolutionLink, error: resolutionError } = await admin
+      .from("project_decisions")
+      .select("id")
+      .eq("resolution_document_id", id)
+      .maybeSingle();
+
+    if (minutesError || resolutionError) {
+      console.error("Failed to check decision document links.", {
+        code: minutesError?.code ?? resolutionError?.code,
+      });
+      return errorResponse("Failed to check the document links.", 500);
+    }
+
+    if (minutesLink || resolutionLink) {
+      return errorResponse(
+        "This document is already linked to a saved decision and cannot be removed.",
+        409
+      );
+    }
+
+    const { error: removeError } = await admin.storage
+      .from(RECEIPT_BUCKET)
+      .remove([document.storage_path]);
+
+    if (removeError) {
+      console.error("Failed to remove document object.", {
+        message: removeError.message,
+      });
+      return errorResponse("Failed to remove the document file.", 500);
+    }
+
+    const { error: deleteError } = await admin
+      .from("documents")
+      .delete()
+      .eq("id", id);
+
+    if (deleteError) {
+      console.error("Failed to remove document metadata.", {
+        code: deleteError.code,
+      });
+      return errorResponse("Failed to remove the document record.", 500);
+    }
+
+    return NextResponse.json({ data: { id } });
+  } catch (error) {
+    console.error("Unexpected document removal failure.", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
     return errorResponse("Internal server error.", 500);

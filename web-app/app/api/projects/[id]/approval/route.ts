@@ -1,5 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
@@ -8,13 +8,14 @@ import {
   canRecordProjectDecision,
   PROJECT_APPROVER_ROLE,
 } from "@/lib/projectApproval";
+import {
+  MEETING_MINUTES_KIND,
+  RESOLUTION_KIND,
+  validateProjectDecisionPayload,
+} from "@/lib/projectDecision";
+import { RECEIPT_BUCKET } from "@/lib/receipts";
 
 export const runtime = "nodejs";
-
-const REMARKS_MAX = 1000;
-const REASON_MAX = 1000;
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const errorResponse = (error: string, status: number) =>
   NextResponse.json({ error }, { status });
@@ -28,6 +29,326 @@ const parseDate = (value: unknown): string | null => {
 
 const readText = (value: unknown) =>
   typeof value === "string" ? value.trim() : "";
+
+type DecisionDocument = {
+  id: string;
+  storage_path: string;
+};
+
+type DocumentCheck =
+  | { error: string; status: number }
+  | { document: DecisionDocument };
+
+async function verifyDecisionDocument(
+  admin: SupabaseClient,
+  options: {
+    id: string;
+    expectedKind: string;
+    label: string;
+    projectId: number;
+    userId: string;
+  },
+): Promise<DocumentCheck> {
+  const { data: document, error } = await admin
+    .from("documents")
+    .select("id, uploaded_by, document_kind, project_id, storage_path")
+    .eq("id", options.id)
+    .maybeSingle();
+
+  if (error) {
+    console.error(`Failed to verify the ${options.label}.`, {
+      code: error.code,
+    });
+    return { error: `Failed to verify the ${options.label}.`, status: 500 };
+  }
+
+  if (!document) {
+    return { error: `The ${options.label} was not found.`, status: 400 };
+  }
+
+  if (document.uploaded_by !== options.userId) {
+    return {
+      error: `The ${options.label} was not uploaded from your account.`,
+      status: 400,
+    };
+  }
+
+  if (String(document.project_id ?? "") !== String(options.projectId)) {
+    return {
+      error: `The ${options.label} is linked to a different project.`,
+      status: 400,
+    };
+  }
+
+  if (document.document_kind !== options.expectedKind) {
+    return {
+      error: `The ${options.label} was not uploaded as ${options.expectedKind}.`,
+      status: 400,
+    };
+  }
+
+  return {
+    document: { id: document.id, storage_path: document.storage_path },
+  };
+}
+
+async function cleanupDecisionDocuments(
+  admin: SupabaseClient,
+  documents: DecisionDocument[],
+) {
+  const paths = documents
+    .map((document) => document.storage_path)
+    .filter(Boolean);
+
+  if (paths.length > 0) {
+    const { error } = await admin.storage.from(RECEIPT_BUCKET).remove(paths);
+    if (error) {
+      console.error("Failed to remove decision files during cleanup.", {
+        message: error.message,
+      });
+    }
+  }
+
+  for (const document of documents) {
+    const { error } = await admin
+      .from("documents")
+      .delete()
+      .eq("id", document.id);
+
+    if (error) {
+      console.error("Failed to remove decision metadata during cleanup.", {
+        code: error.code,
+      });
+    }
+  }
+}
+
+function decisionErrorResponse(error: { code?: string; message?: string }) {
+  const message = error.message ?? "";
+
+  if (error.code === "P0002" || message.includes("PROJECT_NOT_FOUND")) {
+    return errorResponse("Project was not found.", 404);
+  }
+
+  if (message.includes("PROJECT_STATUS_CHANGED")) {
+    return errorResponse(
+      "The project changed before the decision was saved. Refresh and try again.",
+      409,
+    );
+  }
+
+  if (message.includes("INVALID_MINUTES_DOCUMENT")) {
+    return errorResponse(
+      "The meeting minutes document is not valid for this project.",
+      400,
+    );
+  }
+
+  if (message.includes("INVALID_RESOLUTION_DOCUMENT")) {
+    return errorResponse(
+      "The resolution document is not valid for this project.",
+      400,
+    );
+  }
+
+  if (
+    message.includes("DUPLICATE_DECISION_DOCUMENTS") ||
+    message.includes("INVALID_DECISION_OUTCOME")
+  ) {
+    return errorResponse(
+      "The decision details are not valid. Check the files and try again.",
+      400,
+    );
+  }
+
+  if (error.code === "23505") {
+    return errorResponse(
+      "A decision was already recorded for this project. Refresh and try again.",
+      409,
+    );
+  }
+
+  return errorResponse("Failed to record the decision.", 500);
+}
+
+export async function GET(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await context.params;
+    if (!/^\d+$/.test(id)) {
+      return errorResponse("Invalid project reference.", 400);
+    }
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
+      console.error(
+        "Project decision lookup is missing required Supabase configuration.",
+      );
+      return errorResponse("Server configuration error.", 500);
+    }
+
+    const cookieStore = await cookies();
+    const supabaseAuth = createServerClient(supabaseUrl, supabaseAnonKey, {
+      cookies: {
+        getAll: () => cookieStore.getAll(),
+        setAll: (cookiesToSet) => {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options),
+          );
+        },
+      },
+    });
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabaseAuth.auth.getUser();
+
+    if (authError || !user) {
+      return errorResponse(
+        "Unauthenticated. Valid session cookie required.",
+        401,
+      );
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+        detectSessionInUrl: false,
+      },
+    });
+
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .select("id, role_type, approval_status, barangay")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profileError) {
+      console.error("Failed to load decision viewer profile.", {
+        code: profileError.code,
+      });
+      return errorResponse("Failed to verify your permissions.", 500);
+    }
+
+    if (!canRecordProjectDecision(profile?.role_type, profile?.approval_status)) {
+      return errorResponse(
+        "Forbidden. Only an approved SK Chairperson may view project decision records.",
+        403,
+      );
+    }
+
+    const { data: project, error: projectError } = await supabaseAdmin
+      .from("projects")
+      .select("id, barangay, location")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (projectError) {
+      console.error("Failed to load project for decision lookup.", {
+        code: projectError.code,
+      });
+      return errorResponse("Failed to load the project.", 500);
+    }
+
+    if (!project) {
+      return errorResponse("Project was not found.", 404);
+    }
+
+    const projectBarangay =
+      canonicalizeBarangay(project.location ?? "") ||
+      canonicalizeBarangay(project.barangay ?? "");
+    const officialBarangay = canonicalizeBarangay(profile?.barangay ?? "");
+
+    if (!projectBarangay || projectBarangay !== officialBarangay) {
+      return errorResponse(
+        "Forbidden. The project belongs to a different barangay.",
+        403,
+      );
+    }
+
+    const { data: decision, error: decisionError } = await supabaseAdmin
+      .from("project_decisions")
+      .select("*")
+      .eq("project_id", project.id)
+      .maybeSingle();
+
+    if (decisionError) {
+      console.error("Failed to load project decision.", {
+        code: decisionError.code,
+      });
+      return errorResponse("Failed to load the decision record.", 500);
+    }
+
+    if (!decision) {
+      return NextResponse.json({ data: null });
+    }
+
+    const documentIds = [
+      decision.minutes_document_id,
+      decision.resolution_document_id,
+    ].filter(Boolean);
+
+    const { data: documents, error: documentsError } = await supabaseAdmin
+      .from("documents")
+      .select("id, file_name, mime_type, size_bytes, sha256")
+      .in("id", documentIds);
+
+    if (documentsError) {
+      console.error("Failed to load decision documents.", {
+        code: documentsError.code,
+      });
+      return errorResponse("Failed to load the decision documents.", 500);
+    }
+
+    const documentById = new Map(
+      (documents ?? []).map((document) => [document.id, document]),
+    );
+
+    const profileIds = [decision.chairperson_id, decision.recorded_by].filter(
+      Boolean,
+    );
+
+    const { data: people, error: peopleError } = await supabaseAdmin
+      .from("profiles")
+      .select("id, full_name")
+      .in("id", profileIds);
+
+    if (peopleError) {
+      console.error("Failed to load decision people.", {
+        code: peopleError.code,
+      });
+      return errorResponse("Failed to load the decision record.", 500);
+    }
+
+    const personById = new Map(
+      (people ?? []).map((person) => [person.id, person]),
+    );
+
+    return NextResponse.json({
+      data: {
+        ...decision,
+        minutes_document:
+          documentById.get(decision.minutes_document_id) ?? null,
+        resolution_document:
+          documentById.get(decision.resolution_document_id) ?? null,
+        chairperson: personById.get(decision.chairperson_id) ?? null,
+        recorder: personById.get(decision.recorded_by) ?? null,
+      },
+    });
+  } catch (error) {
+    console.error("Unexpected project decision lookup failure.", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return errorResponse("Internal server error.", 500);
+  }
+}
 
 export async function POST(
   req: NextRequest,
@@ -155,138 +476,70 @@ export async function POST(
         );
       }
 
-      const decisionDate =
-        action === "approve"
-          ? parseDate(payload.approval_date)
-          : parseDate(payload.rejection_date);
-
-      if (!decisionDate) {
-        return errorResponse(
-          action === "approve"
-            ? "A valid approval date is required."
-            : "A valid rejection date is required.",
-          400,
-        );
+      const validation = validateProjectDecisionPayload(action, payload);
+      if ("error" in validation) {
+        return errorResponse(validation.error, 400);
       }
 
-      if (action === "approve") {
-        const remarks = readText(payload.approval_remarks);
-        if (remarks.length === 0 || remarks.length > REMARKS_MAX) {
-          return errorResponse(
-            `Approval remarks are required and must be ${REMARKS_MAX} characters or fewer.`,
-            400,
-          );
-        }
+      const decision = validation.value;
 
-        const documentId = readText(payload.approval_document_id);
-        if (documentId) {
-          if (!UUID_RE.test(documentId)) {
-            return errorResponse("Invalid approval document reference.", 400);
-          }
+      const minutesCheck = await verifyDecisionDocument(supabaseAdmin, {
+        id: decision.minutesDocumentId,
+        expectedKind: MEETING_MINUTES_KIND,
+        label: "meeting minutes document",
+        projectId: Number(project.id),
+        userId: user.id,
+      });
 
-          const { data: document, error: documentError } = await supabaseAdmin
-            .from("documents")
-            .select("id")
-            .eq("id", documentId)
-            .eq("uploaded_by", user.id)
-            .maybeSingle();
-
-          if (documentError) {
-            console.error("Failed to verify approval document.", {
-              code: documentError.code,
-            });
-            return errorResponse("Failed to verify the approval document.", 500);
-          }
-
-          if (!document) {
-            return errorResponse(
-              "The approval document was not uploaded from your account.",
-              400,
-            );
-          }
-        }
-
-        const { data: updated, error: updateError } = await supabaseAdmin
-          .from("projects")
-          .update({
-            status: "Approved",
-            approval_date: decisionDate,
-            approval_remarks: remarks,
-            approved_by: user.id,
-            approval_document_id: documentId || null,
-            rejection_date: null,
-            rejection_reason: null,
-            is_open_for_bidding: false,
-          })
-          .eq("id", project.id)
-          .eq("status", "Proposed")
-          .select(
-            "id, status, approval_date, approval_remarks, approved_by, approval_document_id, status_updated_at",
-          )
-          .maybeSingle();
-
-        if (updateError) {
-          console.error("Failed to record project approval.", {
-            code: updateError.code,
-          });
-          return errorResponse(
-            `Failed to record the approval: ${updateError.message}`,
-            500,
-          );
-        }
-
-        if (!updated) {
-          return errorResponse(
-            "The project changed before the approval was saved. Refresh and try again.",
-            409,
-          );
-        }
-
-        return NextResponse.json({ data: updated });
+      if ("error" in minutesCheck) {
+        return errorResponse(minutesCheck.error, minutesCheck.status);
       }
 
-      const reason = readText(payload.rejection_reason);
-      if (reason.length === 0 || reason.length > REASON_MAX) {
-        return errorResponse(
-          `A rejection reason is required and must be ${REASON_MAX} characters or fewer.`,
-          400,
-        );
+      const resolutionCheck = await verifyDecisionDocument(supabaseAdmin, {
+        id: decision.resolutionDocumentId,
+        expectedKind: RESOLUTION_KIND,
+        label: "resolution document",
+        projectId: Number(project.id),
+        userId: user.id,
+      });
+
+      if ("error" in resolutionCheck) {
+        return errorResponse(resolutionCheck.error, resolutionCheck.status);
       }
 
-      const { data: updated, error: updateError } = await supabaseAdmin
-        .from("projects")
-        .update({
-          status: "Rejected",
-          rejection_date: decisionDate,
-          rejection_reason: reason,
-          is_open_for_bidding: false,
-          bid_deadline: null,
-        })
-        .eq("id", project.id)
-        .eq("status", "Proposed")
-        .select(
-          "id, status, rejection_date, rejection_reason, status_updated_at",
-        )
-        .maybeSingle();
+      const { data: savedDecision, error: saveError } = await supabaseAdmin.rpc(
+        "record_project_decision",
+        {
+          p_project_id: Number(project.id),
+          p_outcome: decision.outcome,
+          p_meeting_date: decision.meetingDate.slice(0, 10),
+          p_resolution_number: decision.resolutionNumber,
+          p_resolution_date: decision.resolutionDate.slice(0, 10),
+          p_preparer_name: decision.preparerName,
+          p_preparer_role: decision.preparerRole,
+          p_minutes_document_id: decision.minutesDocumentId,
+          p_resolution_document_id: decision.resolutionDocumentId,
+          p_chairperson_id: user.id,
+          p_chairperson_approved_at: decision.chairpersonApprovedAt,
+          p_decision_remarks: decision.remarks,
+          p_recorded_by: user.id,
+        },
+      );
 
-      if (updateError) {
-        console.error("Failed to record project rejection.", {
-          code: updateError.code,
+      if (saveError) {
+        console.error("Failed to record project decision.", {
+          code: saveError.code,
         });
-        return errorResponse(
-          `Failed to record the rejection: ${updateError.message}`,
-          500,
-        );
+
+        await cleanupDecisionDocuments(supabaseAdmin, [
+          minutesCheck.document,
+          resolutionCheck.document,
+        ]);
+
+        return decisionErrorResponse(saveError);
       }
 
-      if (!updated) {
-        return errorResponse(
-          "The project changed before the rejection was saved. Refresh and try again.",
-          409,
-        );
-      }
-
-      return NextResponse.json({ data: updated });
+      return NextResponse.json({ data: savedDecision });
     }
 
     if (action === "publish_bidding" || action === "close_bidding") {

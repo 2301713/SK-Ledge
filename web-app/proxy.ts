@@ -11,6 +11,7 @@ const ROUTE_ROLES: { prefix: string; roles: string[] }[] = [
   // Treasurer-only. These specific prefixes must precede /sk_dashboard so
   // `rolesForPath` matches the narrowest rule first.
   { prefix: "/sk_dashboard/projects", roles: ["SK_Chairperson"] },
+  { prefix: "/sk_dashboard/plans", roles: ["SK_Chairperson"] },
   { prefix: "/sk_dashboard/ceiling", roles: ["SK_Treasurer"] },
   { prefix: "/sk_dashboard/allocations", roles: ["SK_Treasurer"] },
   { prefix: "/sk_dashboard/expenses", roles: ["SK_Treasurer"] },

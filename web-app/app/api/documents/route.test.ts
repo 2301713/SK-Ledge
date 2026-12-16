@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   authError: null as { status?: number } | null,
   profile: null as Record<string, unknown> | null,
   profileError: null as { code?: string } | null,
+  project: null as Record<string, unknown> | null,
+  projectError: null as { code?: string } | null,
   inserted: null as Record<string, unknown> | null,
   insertResult: null as Record<string, unknown> | null,
   insertError: null as { code?: string } | null,
@@ -32,6 +34,15 @@ vi.mock("@supabase/supabase-js", () => {
     }),
   };
 
+  const projectBuilder = {
+    select: () => projectBuilder,
+    eq: () => projectBuilder,
+    maybeSingle: async () => ({
+      data: mocks.project,
+      error: mocks.projectError,
+    }),
+  };
+
   const documentsBuilder = {
     insert: (payload: Record<string, unknown>) => {
       mocks.inserted = payload;
@@ -46,7 +57,11 @@ vi.mock("@supabase/supabase-js", () => {
 
   const makeClient = () => ({
     from: (table: string) =>
-      table === "profiles" ? profileBuilder : documentsBuilder,
+      table === "profiles"
+        ? profileBuilder
+        : table === "projects"
+          ? projectBuilder
+          : documentsBuilder,
     storage: {
       getBucket: async () => ({
         data: mocks.bucketExists ? { name: "receipts" } : null,
@@ -143,8 +158,19 @@ beforeEach(() => {
 
   mocks.currentUser = { id: "user-1" };
   mocks.authError = null;
-  mocks.profile = { role_type: "SK_Chairperson", approval_status: "approved" };
+  mocks.profile = {
+    role_type: "SK_Chairperson",
+    approval_status: "approved",
+    barangay: "Adia",
+  };
   mocks.profileError = null;
+  mocks.project = {
+    id: 7,
+    status: "Proposed",
+    barangay: "Adia",
+    location: "Adia, Agoncillo",
+  };
+  mocks.projectError = null;
   mocks.inserted = null;
   mocks.insertError = null;
   mocks.uploadError = null;
@@ -163,6 +189,7 @@ beforeEach(() => {
     blockchain_tx_hash: null,
     blockchain_record_id: null,
     expense_id: null,
+    project_id: null,
     created_at: "2026-11-19T08:00:00.000Z",
   };
 });
@@ -424,6 +451,106 @@ describe("POST /api/documents chain-linked receipts", () => {
       blockchainTxHash: TX_HASH,
       blockchainRecordId: 7,
       expenseId: EXPENSE_ID,
+    });
+  });
+});
+
+describe("POST /api/documents project decision files", () => {
+  it("requires a project reference for meeting minutes and resolutions", async () => {
+    const { status, body } = await call(
+      uploadForm({ document_kind: "meeting_minutes" }),
+    );
+
+    expect(status).toBe(400);
+    expect(body.error).toContain("project reference is required");
+    expect(mocks.uploads).toHaveLength(0);
+  });
+
+  it("rejects a malformed project reference", async () => {
+    const { status, body } = await call(
+      uploadForm({ document_kind: "meeting_minutes", project_id: "seven" }),
+    );
+
+    expect(status).toBe(400);
+    expect(body.error).toBe("Invalid project reference.");
+  });
+
+  it("rejects project linkage for a non-decision document kind", async () => {
+    const { status, body } = await call(
+      uploadForm({ document_kind: "receipt", project_id: "7" }),
+    );
+
+    expect(status).toBe(400);
+    expect(body.error).toContain("only valid for project decision documents");
+  });
+
+  it("rejects a Treasurer filing decision documents", async () => {
+    mocks.profile = {
+      role_type: "SK_Treasurer",
+      approval_status: "approved",
+      barangay: "Adia",
+    };
+
+    const { status, body } = await call(
+      uploadForm({ document_kind: "meeting_minutes", project_id: "7" }),
+    );
+
+    expect(status).toBe(403);
+    expect(body.error).toContain("Only an approved SK Chairperson");
+    expect(mocks.uploads).toHaveLength(0);
+  });
+
+  it("rejects a project in another barangay", async () => {
+    mocks.project = {
+      id: 7,
+      status: "Proposed",
+      barangay: "Bagong Sikat",
+      location: "Bagong Sikat, Agoncillo",
+    };
+
+    const { status, body } = await call(
+      uploadForm({ document_kind: "meeting_minutes", project_id: "7" }),
+    );
+
+    expect(status).toBe(403);
+    expect(body.error).toContain("different barangay");
+    expect(mocks.uploads).toHaveLength(0);
+  });
+
+  it("rejects decision files for a project that is no longer Proposed", async () => {
+    mocks.project = { ...mocks.project, status: "Approved" };
+
+    const { status, body } = await call(
+      uploadForm({ document_kind: "resolution", project_id: "7" }),
+    );
+
+    expect(status).toBe(409);
+    expect(body.error).toContain("already Approved");
+  });
+
+  it("stores a project-linked meeting minutes file", async () => {
+    mocks.insertResult = {
+      ...mocks.insertResult,
+      document_kind: "meeting_minutes",
+      project_id: 7,
+    };
+
+    const { status, body } = await call(
+      uploadForm(
+        { document_kind: "meeting_minutes", project_id: "7" },
+        documentFile(["minutes"], "minutes.pdf"),
+      ),
+    );
+
+    expect(status).toBe(201);
+    expect(mocks.inserted).toMatchObject({
+      uploaded_by: "user-1",
+      document_kind: "meeting_minutes",
+      project_id: 7,
+    });
+    expect(body.data).toMatchObject({
+      documentKind: "meeting_minutes",
+      projectId: 7,
     });
   });
 });

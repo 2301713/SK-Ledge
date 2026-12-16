@@ -198,6 +198,21 @@ export default function ABYIPPage() {
       );
   }, [projects, expenseRecords, selectedYear]);
 
+  const yearOptions = useMemo(() => {
+    const years = new Set<number>();
+    const selected = Number(selectedYear);
+    if (Number.isFinite(selected)) years.add(selected);
+    for (let offset = 0; offset < 5; offset += 1) {
+      years.add(CURRENT_YEAR - offset);
+    }
+    // Include recorded project years so linked historical and future plan
+    // years remain visible in the ABYIP dashboard.
+    for (const project of projects) {
+      if (project.year != null) years.add(project.year);
+    }
+    return Array.from(years).sort((a, b) => b - a);
+  }, [projects, selectedYear]);
+
   const exportCategoryBreakdown = () => {
     downloadTablePdf({
       fileName: `abyip-category-breakdown-${selectedYear}.pdf`,
@@ -395,10 +410,7 @@ export default function ABYIPPage() {
                 value={selectedYear}
                 onChange={(year) => setSelectedYear(year)}
               >
-                {Array.from(
-                  { length: 5 },
-                  (_, index) => CURRENT_YEAR - index,
-                ).map((year) => (
+                {yearOptions.map((year) => (
                   <option key={year} value={String(year)}>
                     {year}
                   </option>

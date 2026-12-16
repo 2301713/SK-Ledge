@@ -29,6 +29,7 @@ import {
   Menu,
   Layers,
   MapPin,
+  BookOpen,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -54,6 +55,12 @@ const ROLE_LINKS: Record<
       label: "Projects",
       href: "/sk_dashboard/projects",
       icon: FolderKanban,
+    },
+    {
+      id: "id_4",
+      label: "Plan Register",
+      href: "/sk_dashboard/plans",
+      icon: BookOpen,
     },
     {
       id: "id_3",
@@ -210,6 +217,7 @@ const LINK_GROUP: Record<string, string> = {
   id_24: "Main",
   id_27: "Main",
   id_2: "Projects",
+  id_4: "Projects",
   id_3: "Projects",
   id_10: "Finance",
   id_33: "Finance",
