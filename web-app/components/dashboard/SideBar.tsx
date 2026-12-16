@@ -30,6 +30,7 @@ import {
   Layers,
   MapPin,
   BookOpen,
+  PiggyBank,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -108,6 +109,12 @@ const ROLE_LINKS: Record<
       label: "Allocations",
       href: "/sk_dashboard/allocations",
       icon: Coins,
+    },
+    {
+      id: "id_37",
+      label: "Funds Received",
+      href: "/sk_dashboard/received-funds",
+      icon: PiggyBank,
     },
     {
       id: "id_31",
@@ -221,6 +228,7 @@ const LINK_GROUP: Record<string, string> = {
   id_3: "Projects",
   id_10: "Finance",
   id_33: "Finance",
+  id_37: "Finance",
   id_31: "Finance",
   id_11: "Finance",
   id_16: "Audit",

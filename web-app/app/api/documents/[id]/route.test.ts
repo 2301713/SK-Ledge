@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   documentError: null as { code?: string } | null,
   project: null as Record<string, unknown> | null,
   projectError: null as { code?: string } | null,
+  receivedFund: null as Record<string, unknown> | null,
+  receivedFundError: null as { code?: string } | null,
   minutesLink: null as Record<string, unknown> | null,
   resolutionLink: null as Record<string, unknown> | null,
   linkError: null as { code?: string } | null,
@@ -45,6 +47,12 @@ vi.mock("@supabase/supabase-js", () => {
       }
       if (table === "projects") {
         return { data: mocks.project, error: mocks.projectError };
+      }
+      if (table === "received_funds") {
+        return {
+          data: mocks.receivedFund,
+          error: mocks.receivedFundError,
+        };
       }
       if (table === "project_decisions") {
         if ("minutes_document_id" in filters) {
@@ -166,6 +174,8 @@ beforeEach(() => {
     location: "Adia, Agoncillo",
   };
   mocks.projectError = null;
+  mocks.receivedFund = null;
+  mocks.receivedFundError = null;
   mocks.minutesLink = null;
   mocks.resolutionLink = null;
   mocks.linkError = null;
@@ -216,6 +226,107 @@ describe("GET /api/documents/[id] decision document access", () => {
 
     expect(status).toBe(403);
     expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+});
+
+describe("GET /api/documents/[id] received-fund document access", () => {
+  beforeEach(() => {
+    mocks.currentUser = { id: "treasurer-1" };
+    mocks.profile = {
+      role_type: "SK_Treasurer",
+      approval_status: "approved",
+      barangay: "Adia",
+    };
+    mocks.document = {
+      id: DOCUMENT_ID,
+      uploaded_by: "treasurer-1",
+      storage_path: "treasurer-1/received-fund.pdf",
+      document_kind: "funds_received_support",
+      project_id: null,
+      received_fund_id: "fund-1",
+    };
+    mocks.receivedFund = {
+      id: "fund-1",
+      barangay: "Adia, Agoncillo",
+    };
+  });
+
+  it("lets an approved same-barangay Treasurer open the supporting document", async () => {
+    const { status, location } = await callGet();
+
+    expect(status).toBe(307);
+    expect(location).toBe(mocks.signedUrl);
+    expect(mocks.signedUrlRequests).toEqual(["treasurer-1/received-fund.pdf"]);
+  });
+
+  it.each([
+    ["SK_Chairperson", "approved", "Adia"],
+    ["COA", "approved", null],
+    ["Admin", "approved", null],
+    ["SK_Federation", "approved", null],
+  ])(
+    "allows approved oversight or same-barangay role %s",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+      expect(status).toBe(307);
+    },
+  );
+
+  it.each([
+    ["SK_Treasurer", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Chairperson", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Treasurer", "pending", "Adia, Agoncillo"],
+    ["Vendor", "approved", "Adia, Agoncillo"],
+    ["BMO", "approved", "Adia, Agoncillo"],
+  ])(
+    "rejects other-barangay, unapproved, or unauthorized role %s (%s, %s)",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+
+      expect(status).toBe(403);
+      expect(mocks.signedUrlRequests).toHaveLength(0);
+    },
+  );
+
+  it("rejects the uploader after their profile moves to another barangay", async () => {
+    mocks.profile = {
+      role_type: "SK_Treasurer",
+      approval_status: "approved",
+      barangay: "Bagong Sikat, Agoncillo",
+    };
+
+    const { status } = await callGet();
+
+    expect(status).toBe(403);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("returns 500 when the received-fund owner lookup fails", async () => {
+    mocks.receivedFundError = { code: "XX000" };
+
+    const { status } = await callGet();
+
+    expect(status).toBe(500);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("does not allow deleting a received-fund supporting document", async () => {
+    const { status } = await callDelete();
+
+    expect(status).toBe(403);
+    expect(mocks.removals).toHaveLength(0);
   });
 });
 

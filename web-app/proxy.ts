@@ -14,6 +14,7 @@ const ROUTE_ROLES: { prefix: string; roles: string[] }[] = [
   { prefix: "/sk_dashboard/plans", roles: ["SK_Chairperson"] },
   { prefix: "/sk_dashboard/ceiling", roles: ["SK_Treasurer"] },
   { prefix: "/sk_dashboard/allocations", roles: ["SK_Treasurer"] },
+  { prefix: "/sk_dashboard/received-funds", roles: ["SK_Treasurer"] },
   { prefix: "/sk_dashboard/expenses", roles: ["SK_Treasurer"] },
   { prefix: "/sk_dashboard", roles: ["SK_Chairperson", "SK_Treasurer"] },
   { prefix: "/coa_dashboard", roles: ["COA"] },

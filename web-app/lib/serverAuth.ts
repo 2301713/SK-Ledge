@@ -4,6 +4,10 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import { canRecordProjectDecision } from "@/lib/projectApproval";
+import {
+  RECEIVED_FUND_BARANGAY_ROLES,
+  RECEIVED_FUND_VIEW_ROLES,
+} from "@/lib/receivedFunds";
 
 export interface ChairpersonProfile {
   id: string;
@@ -19,6 +23,21 @@ export interface ApprovedChairperson {
   profile: ChairpersonProfile;
   admin: SupabaseClient;
   barangay: string;
+}
+
+export interface ApprovedTreasurer {
+  user: { id: string };
+  profile: ChairpersonProfile;
+  admin: SupabaseClient;
+  barangay: string;
+}
+
+export interface ReceivedFundViewer {
+  user: { id: string };
+  profile: ChairpersonProfile;
+  admin: SupabaseClient;
+  /** Canonical barangay for SK roles; null for cross-barangay oversight roles. */
+  barangay: string | null;
 }
 
 const errorResponse = (error: string, status: number) =>
@@ -101,6 +120,209 @@ export async function requireApprovedChairperson(): Promise<
     return {
       error: errorResponse(
         "Your profile must have a valid canonical barangay before managing plan references.",
+        403,
+      ),
+    };
+  }
+
+  return {
+    user: { id: user.id },
+    profile: profile as ChairpersonProfile,
+    admin,
+    barangay,
+  };
+}
+
+/**
+ * Server-side guard for received-fund writes. Only an approved SK Treasurer
+ * with a valid canonical barangay may create or change received-fund records.
+ */
+export async function requireApprovedTreasurer(): Promise<
+  { error: NextResponse } | ApprovedTreasurer
+> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
+    console.error("Received-fund API is missing required Supabase configuration.");
+    return { error: errorResponse("Server configuration error.", 500) };
+  }
+
+  const cookieStore = await cookies();
+  const supabaseAuth = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll: () => cookieStore.getAll(),
+      setAll: (cookiesToSet) => {
+        cookiesToSet.forEach(({ name, value, options }) =>
+          cookieStore.set(name, value, options),
+        );
+      },
+    },
+  });
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabaseAuth.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      error: errorResponse(
+        "Unauthenticated. Valid session cookie required.",
+        401,
+      ),
+    };
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("id, role_type, approval_status, barangay, full_name, username")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    console.error("Failed to load received-fund API profile.", {
+      code: profileError.code,
+    });
+    return { error: errorResponse("Failed to verify your permissions.", 500) };
+  }
+
+  if (
+    !profile ||
+    profile.role_type !== "SK_Treasurer" ||
+    profile.approval_status !== "approved"
+  ) {
+    return {
+      error: errorResponse(
+        "Forbidden. Only an approved SK Treasurer may manage received funds.",
+        403,
+      ),
+    };
+  }
+
+  const barangay = canonicalizeBarangay(profile.barangay ?? "");
+  if (!barangay) {
+    return {
+      error: errorResponse(
+        "Your profile must have a valid canonical barangay before managing received funds.",
+        403,
+      ),
+    };
+  }
+
+  return {
+    user: { id: user.id },
+    profile: profile as ChairpersonProfile,
+    admin,
+    barangay,
+  };
+}
+
+/**
+ * Server-side guard for received-fund reads. Approved officials can read their
+ * own barangay; approved oversight roles can read all barangays.
+ */
+export async function requireApprovedReceivedFundViewer(): Promise<
+  { error: NextResponse } | ReceivedFundViewer
+> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
+    console.error("Received-fund lookup is missing required Supabase configuration.");
+    return { error: errorResponse("Server configuration error.", 500) };
+  }
+
+  const cookieStore = await cookies();
+  const supabaseAuth = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll: () => cookieStore.getAll(),
+      setAll: (cookiesToSet) => {
+        cookiesToSet.forEach(({ name, value, options }) =>
+          cookieStore.set(name, value, options),
+        );
+      },
+    },
+  });
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabaseAuth.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      error: errorResponse(
+        "Unauthenticated. Valid session cookie required.",
+        401,
+      ),
+    };
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("id, role_type, approval_status, barangay, full_name, username")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    console.error("Failed to load received-fund viewer profile.", {
+      code: profileError.code,
+    });
+    return { error: errorResponse("Failed to verify your permissions.", 500) };
+  }
+
+  if (
+    !profile ||
+    profile.approval_status !== "approved" ||
+    !(RECEIVED_FUND_VIEW_ROLES as readonly string[]).includes(
+      profile.role_type ?? "",
+    )
+  ) {
+    return {
+      error: errorResponse(
+        "Forbidden. You may not view received-fund records.",
+        403,
+      ),
+    };
+  }
+
+  const roleNeedsBarangay = (
+    RECEIVED_FUND_BARANGAY_ROLES as readonly string[]
+  ).includes(profile.role_type ?? "");
+
+  if (!roleNeedsBarangay) {
+    return {
+      user: { id: user.id },
+      profile: profile as ChairpersonProfile,
+      admin,
+      barangay: null,
+    };
+  }
+
+  const barangay = canonicalizeBarangay(profile.barangay ?? "");
+  if (!barangay) {
+    return {
+      error: errorResponse(
+        "Your profile must have a valid canonical barangay before viewing received funds.",
         403,
       ),
     };

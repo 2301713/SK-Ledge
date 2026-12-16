@@ -83,7 +83,9 @@ export async function GET(
     const { user, admin } = auth;
     const { data: document, error: documentError } = await admin
       .from("documents")
-      .select("id, uploaded_by, storage_path, document_kind, project_id")
+      .select(
+        "id, uploaded_by, storage_path, document_kind, project_id, received_fund_id"
+      )
       .eq("id", id)
       .maybeSingle();
 
@@ -98,7 +100,10 @@ export async function GET(
       return errorResponse("Receipt not found.", 404);
     }
 
-    const restricted = isProjectDecisionDocumentKind(document.document_kind);
+    const isReceivedFundDocument = Boolean(document.received_fund_id);
+    const restricted =
+      isProjectDecisionDocumentKind(document.document_kind) ||
+      isReceivedFundDocument;
 
     if (restricted || document.uploaded_by !== user.id) {
       const { data: profile, error: profileError } = await admin
@@ -125,9 +130,51 @@ export async function GET(
         );
       }
 
-      // Meeting minutes and resolutions are restricted to the approved SK
-      // Chairperson of the project's barangay, even for the uploader.
-      if (restricted) {
+      // Received-fund support is restricted to approved viewers of the
+      // barangay that owns the entry, even for the uploader. Oversight roles
+      // keep their existing cross-barangay read access.
+      if (isReceivedFundDocument) {
+        const { data: fund, error: fundError } = await admin
+          .from("received_funds")
+          .select("id, barangay")
+          .eq("id", document.received_fund_id)
+          .maybeSingle();
+
+        if (fundError) {
+          console.error("Failed to load received-fund document owner.", {
+            code: fundError.code,
+          });
+          return errorResponse(
+            "Failed to verify document permissions.",
+            500
+          );
+        }
+
+        const globalViewer = ["Admin", "COA", "SK_Federation"].includes(
+          profile.role_type
+        );
+
+        if (!fund || (!globalViewer && !["SK_Chairperson", "SK_Treasurer"].includes(profile.role_type))) {
+          return errorResponse(
+            "Forbidden. You may not view this received-fund document.",
+            403
+          );
+        }
+
+        if (!globalViewer) {
+          const fundBarangay = canonicalizeBarangay(fund.barangay ?? "");
+          const officialBarangay = canonicalizeBarangay(profile.barangay ?? "");
+
+          if (!fundBarangay || fundBarangay !== officialBarangay) {
+            return errorResponse(
+              "Forbidden. You may not view received-fund documents from another barangay.",
+              403
+            );
+          }
+        }
+      } else if (restricted) {
+        // Meeting minutes and resolutions are restricted to the approved SK
+        // Chairperson of the project's barangay, even for the uploader.
         if (profile.role_type !== "SK_Chairperson" || !document.project_id) {
           return errorResponse(
             "Forbidden. You may not view this project decision document.",

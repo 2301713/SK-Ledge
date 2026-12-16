@@ -14,10 +14,13 @@ export default function AmountPreview({
   value,
   id,
   className = "",
+  offChain = false,
 }: {
   value: string;
   id?: string;
   className?: string;
+  /** Use wording for records kept only in the app database. */
+  offChain?: boolean;
 }) {
   if (!value.trim()) return null;
 
@@ -48,8 +51,8 @@ export default function AmountPreview({
         {described.ok ? described.text : null}
         <span className="mt-0.5 block font-medium text-secondary-foreground/80">
           {parsed.hasCentavos
-            ? `Recorded on-chain as ${parsed.centavos.toLocaleString("en-PH")} centavos.`
-            : `Whole pesos — recorded as ${parsed.centavos.toLocaleString("en-PH")} centavos (${formatCentavosAsPeso(parsed.centavos)}).`}
+            ? `${offChain ? "Saved" : "Recorded on-chain"} as ${parsed.centavos.toLocaleString("en-PH")} centavos.`
+            : `Whole pesos — ${offChain ? "saved" : "recorded"} as ${parsed.centavos.toLocaleString("en-PH")} centavos (${formatCentavosAsPeso(parsed.centavos)}).`}
         </span>
       </span>
     </p>
