@@ -84,7 +84,7 @@ export async function GET(
     const { data: document, error: documentError } = await admin
       .from("documents")
       .select(
-        "id, uploaded_by, storage_path, document_kind, project_id, received_fund_id"
+        "id, uploaded_by, storage_path, document_kind, project_id, received_fund_id, procurement_method_id"
       )
       .eq("id", id)
       .maybeSingle();
@@ -101,9 +101,11 @@ export async function GET(
     }
 
     const isReceivedFundDocument = Boolean(document.received_fund_id);
+    const isProcurementDocument = Boolean(document.procurement_method_id);
     const restricted =
       isProjectDecisionDocumentKind(document.document_kind) ||
-      isReceivedFundDocument;
+      isReceivedFundDocument ||
+      isProcurementDocument;
 
     if (restricted || document.uploaded_by !== user.id) {
       const { data: profile, error: profileError } = await admin
@@ -169,6 +171,57 @@ export async function GET(
             return errorResponse(
               "Forbidden. You may not view received-fund documents from another barangay.",
               403
+            );
+          }
+        }
+      } else if (isProcurementDocument) {
+        const { data: method, error: methodError } = await admin
+          .from("procurement_methods")
+          .select("id, barangay")
+          .eq("id", document.procurement_method_id)
+          .maybeSingle();
+
+        if (methodError) {
+          console.error("Failed to load procurement document owner.", {
+            code: methodError.code,
+          });
+          return errorResponse(
+            "Failed to verify document permissions.",
+            500,
+          );
+        }
+
+        if (!method) {
+          return errorResponse(
+            "Forbidden. You may not view this procurement document.",
+            403,
+          );
+        }
+
+        const globalViewer = ["Admin", "COA", "SK_Federation"].includes(
+          profile.role_type,
+        );
+
+        if (!globalViewer) {
+          if (
+            !["SK_Chairperson", "SK_Treasurer"].includes(profile.role_type)
+          ) {
+            return errorResponse(
+              "Forbidden. You may not view this procurement document.",
+              403,
+            );
+          }
+
+          const methodBarangay = canonicalizeBarangay(method.barangay ?? "");
+          const officialBarangay = canonicalizeBarangay(profile.barangay ?? "");
+
+          if (
+            !methodBarangay ||
+            methodBarangay !== officialBarangay
+          ) {
+            return errorResponse(
+              "Forbidden. You may not view procurement documents from another barangay.",
+              403,
             );
           }
         }

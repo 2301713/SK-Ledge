@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   projectError: null as { code?: string } | null,
   receivedFund: null as Record<string, unknown> | null,
   receivedFundError: null as { code?: string } | null,
+  procurementMethod: null as Record<string, unknown> | null,
+  procurementMethodError: null as { code?: string } | null,
   minutesLink: null as Record<string, unknown> | null,
   resolutionLink: null as Record<string, unknown> | null,
   linkError: null as { code?: string } | null,
@@ -52,6 +54,12 @@ vi.mock("@supabase/supabase-js", () => {
         return {
           data: mocks.receivedFund,
           error: mocks.receivedFundError,
+        };
+      }
+      if (table === "procurement_methods") {
+        return {
+          data: mocks.procurementMethod,
+          error: mocks.procurementMethodError,
         };
       }
       if (table === "project_decisions") {
@@ -176,6 +184,8 @@ beforeEach(() => {
   mocks.projectError = null;
   mocks.receivedFund = null;
   mocks.receivedFundError = null;
+  mocks.procurementMethod = null;
+  mocks.procurementMethodError = null;
   mocks.minutesLink = null;
   mocks.resolutionLink = null;
   mocks.linkError = null;
@@ -323,6 +333,95 @@ describe("GET /api/documents/[id] received-fund document access", () => {
   });
 
   it("does not allow deleting a received-fund supporting document", async () => {
+    const { status } = await callDelete();
+
+    expect(status).toBe(403);
+    expect(mocks.removals).toHaveLength(0);
+  });
+});
+
+describe("GET /api/documents/[id] procurement document access", () => {
+  beforeEach(() => {
+    mocks.currentUser = { id: "chair-1" };
+    mocks.profile = {
+      role_type: "SK_Chairperson",
+      approval_status: "approved",
+      barangay: "Adia",
+    };
+    mocks.document = {
+      id: DOCUMENT_ID,
+      uploaded_by: "chair-1",
+      storage_path: "chair-1/procurement.pdf",
+      document_kind: "procurement_support",
+      project_id: null,
+      received_fund_id: null,
+      procurement_method_id: "method-1",
+    };
+    mocks.procurementMethod = {
+      id: "method-1",
+      barangay: "Adia, Agoncillo",
+    };
+  });
+
+  it("lets the approved same-barangay Chairperson open a procurement document", async () => {
+    const { status, location } = await callGet();
+
+    expect(status).toBe(307);
+    expect(location).toBe(mocks.signedUrl);
+    expect(mocks.signedUrlRequests).toEqual(["chair-1/procurement.pdf"]);
+  });
+
+  it.each([
+    ["SK_Treasurer", "approved", "Adia"],
+    ["COA", "approved", null],
+    ["Admin", "approved", null],
+    ["SK_Federation", "approved", null],
+  ])(
+    "allows approved oversight or same-barangay role %s",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+      expect(status).toBe(307);
+    },
+  );
+
+  it.each([
+    ["SK_Treasurer", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Chairperson", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Chairperson", "pending", "Adia, Agoncillo"],
+    ["Vendor", "approved", "Adia, Agoncillo"],
+    ["BMO", "approved", "Adia, Agoncillo"],
+  ])(
+    "rejects other-barangay, unapproved, or unauthorized role %s (%s, %s)",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+
+      expect(status).toBe(403);
+      expect(mocks.signedUrlRequests).toHaveLength(0);
+    },
+  );
+
+  it("returns 500 when the procurement-method owner lookup fails", async () => {
+    mocks.procurementMethodError = { code: "XX000" };
+
+    const { status } = await callGet();
+
+    expect(status).toBe(500);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("does not allow deleting a procurement supporting document", async () => {
     const { status } = await callDelete();
 
     expect(status).toBe(403);

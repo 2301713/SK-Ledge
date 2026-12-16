@@ -41,6 +41,7 @@ import {
 } from '@/lib/projectApproval';
 import ProjectApprovalModal from '@/components/projects/ProjectApprovalModal';
 import ProjectPlanLinkModal from '@/components/projects/ProjectPlanLinkModal';
+import ProcurementMethodModal from '@/components/projects/ProcurementMethodModal';
 import Select from '@/components/ui/Select';
 import AmountPreview from '@/components/AmountPreview';
 import {
@@ -106,6 +107,7 @@ export default function ProjectsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [reviewProject, setReviewProject] = useState<Project | null>(null);
   const [linkProject, setLinkProject] = useState<Project | null>(null);
+  const [methodProject, setMethodProject] = useState<Project | null>(null);
   const [ppas, setPpas] = useState<AbyipPpa[]>([]);
   const [objectives, setObjectives] = useState<CbydpObjective[]>([]);
   const [categories, setCategories] = useState<string[]>([
@@ -707,8 +709,17 @@ export default function ProjectsPage() {
                           ? 'Record Approval Decision'
                           : 'Approval Details'}
                       </button>
-                    </>
-                  )}
+                                      </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setMethodProject(project)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-center text-sm font-bold text-primary-foreground transition-all hover:bg-secondary sm:w-auto"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  Procurement Method
+                </button>
 
                 {(project.status === PROJECT_STATUS.approved ||
                   project.award_tx_hash) && (
@@ -752,6 +763,15 @@ export default function ProjectsPage() {
                 canonicalizeBarangay(currentUser.barangay ?? '') || null,
               )
             }
+          />
+        )}
+
+        {methodProject && (
+          <ProcurementMethodModal
+            project={methodProject}
+            roleType={currentUser.role_type}
+            approvalStatus={currentUser.approval_status}
+            onClose={() => setMethodProject(null)}
           />
         )}
 

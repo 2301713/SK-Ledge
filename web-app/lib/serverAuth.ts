@@ -5,6 +5,11 @@ import { NextResponse } from "next/server";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import { canRecordProjectDecision } from "@/lib/projectApproval";
 import {
+  PROCUREMENT_BARANGAY_ROLES,
+  PROCUREMENT_RECORDER_ROLE,
+  PROCUREMENT_VIEW_ROLES,
+} from "@/lib/procurementMethods";
+import {
   RECEIVED_FUND_BARANGAY_ROLES,
   RECEIVED_FUND_VIEW_ROLES,
 } from "@/lib/receivedFunds";
@@ -334,4 +339,164 @@ export async function requireApprovedReceivedFundViewer(): Promise<
     admin,
     barangay,
   };
+}
+
+async function loadApprovedProfileForProcurement(): Promise<
+  | { error: NextResponse }
+  | {
+      user: { id: string };
+      profile: ChairpersonProfile;
+      admin: SupabaseClient;
+    }
+> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
+    console.error("Procurement API is missing required Supabase configuration.");
+    return { error: errorResponse("Server configuration error.", 500) };
+  }
+
+  const cookieStore = await cookies();
+  const supabaseAuth = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll: () => cookieStore.getAll(),
+      setAll: (cookiesToSet) => {
+        cookiesToSet.forEach(({ name, value, options }) =>
+          cookieStore.set(name, value, options),
+        );
+      },
+    },
+  });
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabaseAuth.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      error: errorResponse(
+        "Unauthenticated. Valid session cookie required.",
+        401,
+      ),
+    };
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("id, role_type, approval_status, barangay, full_name, username")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    console.error("Failed to load procurement API profile.", {
+      code: profileError.code,
+    });
+    return { error: errorResponse("Failed to verify your permissions.", 500) };
+  }
+
+  if (!profile || profile.approval_status !== "approved") {
+    return {
+      error: errorResponse(
+        "Forbidden. An approved profile is required to manage procurement records.",
+        403,
+      ),
+    };
+  }
+
+  return {
+    user: { id: user.id },
+    profile: profile as ChairpersonProfile,
+    admin,
+  };
+}
+
+/**
+ * Server-side guard for procurement-method writes. Only an approved SK
+ * Chairperson with a valid canonical barangay may record a method.
+ */
+export async function requireApprovedProcurementRecorder(): Promise<
+  { error: NextResponse } | ApprovedChairperson
+> {
+  const context = await loadApprovedProfileForProcurement();
+  if ("error" in context) return context;
+
+  const { user, profile, admin } = context;
+
+  if (profile.role_type !== PROCUREMENT_RECORDER_ROLE) {
+    return {
+      error: errorResponse(
+        "Forbidden. Only an approved SK Chairperson may record procurement methods.",
+        403,
+      ),
+    };
+  }
+
+  const barangay = canonicalizeBarangay(profile.barangay ?? "");
+  if (!barangay) {
+    return {
+      error: errorResponse(
+        "Your profile must have a valid canonical barangay before recording procurement methods.",
+        403,
+      ),
+    };
+  }
+
+  return { user, profile, admin, barangay };
+}
+
+/**
+ * Server-side guard for procurement-method reads. Approved SK officials can
+ * read their own barangay; approved oversight roles can read all barangays.
+ */
+export async function requireApprovedProcurementViewer(): Promise<
+  { error: NextResponse } | ReceivedFundViewer
+> {
+  const context = await loadApprovedProfileForProcurement();
+  if ("error" in context) return context;
+
+  const { user, profile, admin } = context;
+
+  if (
+    !(PROCUREMENT_VIEW_ROLES as readonly string[]).includes(
+      profile.role_type ?? "",
+    )
+  ) {
+    return {
+      error: errorResponse(
+        "Forbidden. You may not view procurement-method records.",
+        403,
+      ),
+    };
+  }
+
+  const roleNeedsBarangay = (
+    PROCUREMENT_BARANGAY_ROLES as readonly string[]
+  ).includes(profile.role_type ?? "");
+
+  if (!roleNeedsBarangay) {
+    return { user, profile, admin, barangay: null };
+  }
+
+  const barangay = canonicalizeBarangay(profile.barangay ?? "");
+  if (!barangay) {
+    return {
+      error: errorResponse(
+        "Your profile must have a valid canonical barangay before viewing procurement-method records.",
+        403,
+      ),
+    };
+  }
+
+  return { user, profile, admin, barangay };
 }
