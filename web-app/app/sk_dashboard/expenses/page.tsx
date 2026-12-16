@@ -38,6 +38,7 @@ import {
   Building,
   Tag,
   Calendar,
+  CreditCard,
   CheckCircle2,
   Save,
   X,
@@ -53,8 +54,62 @@ interface ExpenseForm {
   category: string;
   projectId: string;
   description: string;
-  date: string;
+  expenseDate: string;
+  paymentDate: string;
+  paymentReference: string;
 }
+
+interface ExpenseDetailErrors {
+  expenseDate?: string;
+  paymentDate?: string;
+  paymentReference?: string;
+}
+
+const REAL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const isRealDate = (value: string) => {
+  if (!REAL_DATE_RE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+};
+
+const validateExpenseDate = (value: string, today: string): string | undefined => {
+  const date = value.trim();
+  if (!date) return "Expense date is required.";
+  if (!isRealDate(date)) return "Enter a real calendar date.";
+  if (date > today) return "Expense date cannot be in the future.";
+  return undefined;
+};
+
+const validatePaymentDate = (value: string, today: string): string | undefined => {
+  const date = value.trim();
+  if (!date) return undefined;
+  if (!isRealDate(date)) return "Enter a real calendar date.";
+  if (date > today) return "Payment date cannot be in the future.";
+  return undefined;
+};
+
+const validatePaymentReference = (value: string): string | undefined => {
+  const reference = value.trim();
+  if (reference.length > 120) {
+    return "Payment reference must be 120 characters or fewer.";
+  }
+  if (/[\u0000-\u001f\u007f]/.test(reference)) {
+    return "Payment reference must be a single line of text.";
+  }
+  return undefined;
+};
+
+const todayInManila = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
 interface AbiypProjectOption {
   id: number;
@@ -218,7 +273,9 @@ export default function ExpensesPage() {
     category: "",
     projectId: "",
     description: "",
-    date: new Date().toISOString().split("T")[0],
+    expenseDate: todayInManila(),
+    paymentDate: "",
+    paymentReference: "",
   });
 
   const [projects, setProjects] = useState<AbiypProjectOption[]>([]);
@@ -254,6 +311,9 @@ export default function ExpensesPage() {
     purpose: string;
     category: string;
     projectId: string | null;
+    expenseDate: string;
+    paymentDate: string;
+    paymentReference: string;
   } | null>(null);
 
   const pendingExpenseCentavos = Number.isFinite(parseFloat(form.amount))
@@ -381,8 +441,13 @@ export default function ExpensesPage() {
     };
   }, [currentUser]);
 
+  const [fieldErrors, setFieldErrors] = useState<ExpenseDetailErrors>({});
+
   const handleInputChange = (field: keyof ExpenseForm, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+    if (field in fieldErrors) {
+      setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
   };
 
   const handleProjectChange = (value: string) => {
@@ -467,17 +532,42 @@ export default function ExpensesPage() {
       errors.push("At least one receipt must be uploaded");
     }
 
-    return errors;
+    const today = todayInManila();
+    const detailErrors: ExpenseDetailErrors = {
+      expenseDate: validateExpenseDate(form.expenseDate, today),
+      paymentDate: validatePaymentDate(form.paymentDate, today),
+      paymentReference: validatePaymentReference(form.paymentReference),
+    };
+
+    return { errors, detailErrors };
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const errors = validateForm();
-    if (errors.length > 0) {
+    const { errors, detailErrors } = validateForm();
+    setFieldErrors(detailErrors);
+    const hasDetailError = Boolean(
+      detailErrors.expenseDate ||
+        detailErrors.paymentDate ||
+        detailErrors.paymentReference,
+    );
+    if (errors.length > 0 || hasDetailError) {
       errors.forEach((error) => toast.error(error));
+      const firstInvalidId = detailErrors.expenseDate
+        ? "expense-date"
+        : detailErrors.paymentDate
+          ? "payment-date"
+          : detailErrors.paymentReference
+            ? "payment-reference"
+            : null;
+      if (firstInvalidId) {
+        document.getElementById(firstInvalidId)?.focus();
+      }
       return;
     }
+
+    setFieldErrors({});
 
     const barangay = canonicalizeBarangay(currentUser?.barangay ?? "");
     if (!barangay) {
@@ -504,6 +594,9 @@ export default function ExpensesPage() {
         purpose: `${form.description} — Vendor: ${form.vendor}`,
         category: form.category,
         projectId: form.projectId || null,
+        expenseDate: form.expenseDate,
+        paymentDate: form.paymentDate,
+        paymentReference: form.paymentReference.trim(),
       };
 
       writeContract({
@@ -557,7 +650,9 @@ export default function ExpensesPage() {
       category: "",
       projectId: "",
       description: "",
-      date: new Date().toISOString().split("T")[0],
+      expenseDate: todayInManila(),
+      paymentDate: "",
+      paymentReference: "",
     });
     setReceipts([]);
     setSynced(true);
@@ -579,6 +674,11 @@ export default function ExpensesPage() {
           amount: data.amount,
           purpose: data.purpose,
           category: data.category,
+          expense_date: data.expenseDate,
+          ...(data.paymentDate ? { payment_date: data.paymentDate } : {}),
+          ...(data.paymentReference
+            ? { payment_reference: data.paymentReference }
+            : {}),
           ...(data.projectId ? { project_id: data.projectId } : {}),
         })) as unknown as {
           data?: { id?: string; blockchain_record_id?: number };
@@ -734,7 +834,7 @@ export default function ExpensesPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} noValidate className="space-y-6">
           {/* EXPENSE DETAILS */}
           <Card>
             <CardHeader
@@ -766,22 +866,131 @@ export default function ExpensesPage() {
                 <AmountPreview value={form.amount} />
               </div>
 
-              {/* DATE */}
+              {/* EXPENSE DATE */}
               <div className="space-y-2">
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                  Transaction Date
+                  Expense Date
                 </label>
                 <div className="relative">
                   <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                     <Calendar className="h-5 w-5 text-secondary-foreground" />
                   </div>
                   <input
+                    id="expense-date"
                     type="date"
-                    value={form.date}
-                    onChange={(e) => handleInputChange("date", e.target.value)}
-                    className={inputClass}
+                    required
+                    max={todayInManila()}
+                    aria-invalid={Boolean(fieldErrors.expenseDate)}
+                    aria-describedby={
+                      fieldErrors.expenseDate ? "expense-date-error" : undefined
+                    }
+                    value={form.expenseDate}
+                    onChange={(e) =>
+                      handleInputChange("expenseDate", e.target.value)
+                    }
+                    className={`${inputClass} ${
+                      fieldErrors.expenseDate ? "border-danger" : ""
+                    }`}
                   />
                 </div>
+                {fieldErrors.expenseDate && (
+                  <p
+                    id="expense-date-error"
+                    role="alert"
+                    className="flex items-center gap-1 text-[11px] font-semibold text-danger"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    {fieldErrors.expenseDate}
+                  </p>
+                )}
+                <p className="text-[10px] text-secondary-foreground">
+                  Date the expense was incurred, as entered by the Treasurer.
+                  This is saved off-chain and is not the blockchain transaction
+                  time.
+                </p>
+              </div>
+
+              {/* PAYMENT DATE */}
+              <div className="space-y-2">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                  Payment Date (optional)
+                </label>
+                <div className="relative">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                    <Calendar className="h-5 w-5 text-secondary-foreground" />
+                  </div>
+                  <input
+                    id="payment-date"
+                    type="date"
+                    max={todayInManila()}
+                    aria-invalid={Boolean(fieldErrors.paymentDate)}
+                    aria-describedby={
+                      fieldErrors.paymentDate ? "payment-date-error" : undefined
+                    }
+                    value={form.paymentDate}
+                    onChange={(e) =>
+                      handleInputChange("paymentDate", e.target.value)
+                    }
+                    className={`${inputClass} ${
+                      fieldErrors.paymentDate ? "border-danger" : ""
+                    }`}
+                  />
+                </div>
+                {fieldErrors.paymentDate && (
+                  <p
+                    id="payment-date-error"
+                    role="alert"
+                    className="flex items-center gap-1 text-[11px] font-semibold text-danger"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    {fieldErrors.paymentDate}
+                  </p>
+                )}
+                <p className="text-[10px] text-secondary-foreground">
+                  Leave blank when the payment date is not yet known or not
+                  supplied.
+                </p>
+              </div>
+
+              {/* PAYMENT REFERENCE */}
+              <div className="space-y-2">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                  Cheque Number / Payment Reference (optional)
+                </label>
+                <div className="relative">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                    <CreditCard className="h-5 w-5 text-secondary-foreground" />
+                  </div>
+                  <input
+                    id="payment-reference"
+                    type="text"
+                    maxLength={120}
+                    aria-invalid={Boolean(fieldErrors.paymentReference)}
+                    aria-describedby={
+                      fieldErrors.paymentReference
+                        ? "payment-reference-error"
+                        : undefined
+                    }
+                    value={form.paymentReference}
+                    onChange={(e) =>
+                      handleInputChange("paymentReference", e.target.value)
+                    }
+                    className={`${inputClass} ${
+                      fieldErrors.paymentReference ? "border-danger" : ""
+                    }`}
+                    placeholder="e.g. Check No. 001234 or bank reference"
+                  />
+                </div>
+                {fieldErrors.paymentReference && (
+                  <p
+                    id="payment-reference-error"
+                    role="alert"
+                    className="flex items-center gap-1 text-[11px] font-semibold text-danger"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    {fieldErrors.paymentReference}
+                  </p>
+                )}
               </div>
 
               {/* VENDOR */}

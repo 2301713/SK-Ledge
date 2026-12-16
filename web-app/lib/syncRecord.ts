@@ -12,6 +12,12 @@ export interface SyncRecordPayload {
   project_id?: string;
   /** Expense category, persisted so ABYIP reporting does not rely on fallbacks. */
   category?: string;
+  /** Off-chain user-entered expense date (YYYY-MM-DD); required for expenses. */
+  expense_date?: string;
+  /** Optional off-chain payment date (YYYY-MM-DD). */
+  payment_date?: string;
+  /** Optional cheque number or other payment reference. */
+  payment_reference?: string;
 }
 
 export function syncRecord(payload: SyncRecordPayload) {

@@ -107,6 +107,33 @@ describe("buildLiquidationReport", () => {
     expect(report.rows[1].receipts).toEqual([]);
   });
 
+  it("exposes the persisted expense date and payment details separately", () => {
+    const report = buildLiquidationReport(
+      [
+        expense("paid", 10000, "2026-02-01T02:00:00.000Z", {
+          expense_date: "2026-01-28",
+          payment_date: "2026-02-02",
+          payment_reference: "Check No. 001234",
+        }),
+        expense("unpaid", 20000, "2026-02-03T02:00:00.000Z"),
+      ],
+      {},
+      meta,
+    );
+
+    expect(report.rows[0]).toMatchObject({
+      date: "2026-02-01",
+      expenseDate: "2026-01-28",
+      paymentDate: "2026-02-02",
+      paymentReference: "Check No. 001234",
+    });
+    expect(report.rows[1]).toMatchObject({
+      expenseDate: "",
+      paymentDate: "",
+      paymentReference: "",
+    });
+  });
+
   it("does not report missing receipts when receipts were excluded", () => {
     const report = buildLiquidationReport(
       [expense("one", 10000, "2026-02-01T02:00:00.000Z")],

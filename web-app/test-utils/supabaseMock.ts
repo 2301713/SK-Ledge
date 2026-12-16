@@ -8,7 +8,7 @@ export type TableRow = Record<string, unknown>;
 
 export type QueryError = { code?: string; message?: string } | null;
 
-type Operation = "select" | "insert" | "update" | "upsert";
+type Operation = "select" | "insert" | "update" | "upsert" | "delete";
 
 /**
  * Runs immediately before a query resolves, so a test can simulate state that
@@ -51,6 +51,7 @@ export type SupabaseMockState = {
   inserted: { table: string; rows: TableRow[] }[];
   updated: { table: string; patch: TableRow }[];
   upserted: { table: string; row: TableRow }[];
+  deleted: { table: string; filters: { column: string; value: unknown; mode: Filter["mode"] }[] }[];
   selectedColumns: { table: string; columns: string }[];
   filterCalls: { table: string; column: string; value: unknown; mode: Filter["mode"] }[];
   queryCounts: Record<string, number>;
@@ -69,6 +70,7 @@ export function createSupabaseMockState(): SupabaseMockState {
     inserted: [],
     updated: [],
     upserted: [],
+    deleted: [],
     selectedColumns: [],
     filterCalls: [],
     queryCounts: {},
@@ -86,11 +88,22 @@ export function createSupabaseMockState(): SupabaseMockState {
   };
 }
 
-type Filter = { column: string; value: unknown; mode: "eq" | "neq" | "ilike" };
+type Filter = {
+  column: string;
+  value: unknown;
+  mode: "eq" | "neq" | "ilike" | "in";
+};
 
 function matches(row: TableRow, filter: Filter): boolean {
   const actual = row[filter.column];
   const expected = filter.value;
+
+  if (filter.mode === "in") {
+    return (
+      Array.isArray(expected) &&
+      expected.some((candidate) => candidate === actual)
+    );
+  }
 
   if (filter.mode === "ilike") {
     return (
@@ -118,7 +131,9 @@ function makeBuilder(state: SupabaseMockState, table: string) {
     return limit === null ? rows : rows.slice(0, limit);
   };
 
-  const errorFor = (op: Operation) => state.errors[`${table}:${op}`] ?? null;
+  const errorFor = (op: Operation) =>
+    state.errors[`${table}:${op}`] ??
+    (op === "delete" ? state.errors[`${table}:delete`] ?? null : null);
 
   const result = (asSingle: boolean): { data: unknown; error: QueryError } => {
     const key = `${table}:${operation}`;
@@ -139,7 +154,7 @@ function makeBuilder(state: SupabaseMockState, table: string) {
       const data =
         configured !== undefined && configured !== null
           ? configured
-          : { ...record };
+          : { id: `mock-${table}-1`, ...record };
 
       if (operation === "insert") {
         state.inserted.push({ table, rows: rows as TableRow[] });
@@ -157,6 +172,14 @@ function makeBuilder(state: SupabaseMockState, table: string) {
       for (const row of state.rows[table] ?? []) {
         if (matchesFilters(row)) Object.assign(row, patch);
       }
+      return { data: null, error: null };
+    }
+
+    if (operation === "delete") {
+      state.deleted.push({ table, filters: [...filters] });
+      state.rows[table] = (state.rows[table] ?? []).filter(
+        (row) => !matchesFilters(row),
+      );
       return { data: null, error: null };
     }
 
@@ -179,6 +202,10 @@ function makeBuilder(state: SupabaseMockState, table: string) {
       payload = patch;
       return builder;
     },
+    delete() {
+      operation = "delete";
+      return builder;
+    },
     upsert(row: unknown) {
       operation = "upsert";
       payload = row;
@@ -197,6 +224,10 @@ function makeBuilder(state: SupabaseMockState, table: string) {
     ilike(column: string, value: unknown) {
       filters.push({ column, value, mode: "ilike" });
       state.filterCalls.push({ table, column, value, mode: "ilike" });
+      return builder;
+    },
+    in(column: string, values: unknown[]) {
+      filters.push({ column, value: values, mode: "in" });
       return builder;
     },
     order() {

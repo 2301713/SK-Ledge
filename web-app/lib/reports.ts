@@ -22,7 +22,14 @@ export interface ReceiptAttachment {
 export type ReceiptLookup = Record<string, ReceiptAttachment[]>;
 
 export interface LiquidationRow {
+  /** Manila calendar date the record was created in the database. */
   date: string;
+  /** User-entered expense date, or empty when not recorded. */
+  expenseDate: string;
+  /** User-entered payment date, or empty when not supplied. */
+  paymentDate: string;
+  /** User-entered cheque number or payment reference. */
+  paymentReference: string;
   dvNumber: string;
   payee: string;
   purpose: string;
@@ -129,6 +136,14 @@ export function buildLiquidationReport(
 
     return {
       date: manilaDate(expense.created_at),
+      expenseDate:
+        typeof expense.expense_date === "string" ? expense.expense_date : "",
+      paymentDate:
+        typeof expense.payment_date === "string" ? expense.payment_date : "",
+      paymentReference:
+        typeof expense.payment_reference === "string"
+          ? expense.payment_reference
+          : "",
       dvNumber: String(expense.dv_number ?? expense.reference_number ?? ""),
       payee: String(expense.payee ?? ""),
       purpose: String(expense.purpose ?? ""),

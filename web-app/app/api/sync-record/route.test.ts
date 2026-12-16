@@ -141,14 +141,16 @@ function buildChain(options: ChainOptions = {}) {
 }
 
 function payload(overrides: Record<string, unknown> = {}) {
+  const type = overrides.type ?? "expense";
   return {
-    type: "expense",
+    type,
     blockchain_tx_hash: TX_HASH,
     amount: 500000,
     contract_address: CONTRACT,
     official_address: OFFICIAL,
     barangay: BARANGAY,
     purpose: PURPOSE,
+    ...(type === "expense" ? { expense_date: "2026-12-01" } : {}),
     ...overrides,
   };
 }
@@ -720,6 +722,179 @@ describe("POST /api/sync-record blockchain verification", () => {
     const { status } = await call(payload());
 
     expect(status).toBe(422);
+  });
+});
+
+describe("POST /api/sync-record expense payment details", () => {
+  it("persists the expense date and omits optional payment details when absent", async () => {
+    const { status, body: responseBody } = await call(payload());
+
+    expect(status).toBe(201);
+    expect(responseBody.data.expense_date).toBe("2026-12-01");
+    expect(responseBody.data.payment_date).toBeNull();
+    expect(responseBody.data.payment_reference).toBeNull();
+
+    const details = db().inserted.find(
+      (entry) => entry.table === "expense_payment_details",
+    );
+    expect(details?.rows[0]).toMatchObject({
+      expense_id: "mock-expenses-1",
+      recorded_by: USER_ID,
+      expense_date: "2026-12-01",
+      payment_date: null,
+      payment_reference: null,
+    });
+  });
+
+  it("persists supplied payment date and trimmed reference", async () => {
+    const { status, body: responseBody } = await call(
+      payload({
+        payment_date: "2026-12-05",
+        payment_reference: "  Check No. 001234  ",
+      }),
+    );
+
+    expect(status).toBe(201);
+    expect(responseBody.data.payment_date).toBe("2026-12-05");
+    expect(responseBody.data.payment_reference).toBe("Check No. 001234");
+
+    const details = db().inserted.find(
+      (entry) => entry.table === "expense_payment_details",
+    );
+    expect(details?.rows[0]).toMatchObject({
+      payment_date: "2026-12-05",
+      payment_reference: "Check No. 001234",
+    });
+  });
+
+  it("treats a blank payment reference as omitted", async () => {
+    const { status, body: responseBody } = await call(
+      payload({ payment_reference: "   ", payment_date: "" }),
+    );
+
+    expect(status).toBe(201);
+    expect(responseBody.data.payment_date).toBeNull();
+    expect(responseBody.data.payment_reference).toBeNull();
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["malformed", "12-01-2026"],
+    ["not a real date", "2026-02-30"],
+    ["in the future", "2999-01-01"],
+  ])("rejects an expense date that is %s", async (_label, expense_date) => {
+    const { status, body: responseBody } = await call(
+      payload({ expense_date }),
+    );
+
+    expect(status).toBe(400);
+    expect(responseBody.error).toMatch(/expense date/i);
+    expect(db().inserted).toEqual([]);
+  });
+
+  it.each([
+    ["malformed", "2026/12/05"],
+    ["not a real date", "2026-02-30"],
+    ["in the future", "2999-01-01"],
+  ])("rejects a payment date that is %s", async (_label, payment_date) => {
+    const { status, body: responseBody } = await call(
+      payload({ payment_date }),
+    );
+
+    expect(status).toBe(400);
+    expect(responseBody.error).toMatch(/payment date/i);
+  });
+
+  it("rejects an overlong payment reference", async () => {
+    const { status, body: responseBody } = await call(
+      payload({ payment_reference: "x".repeat(121) }),
+    );
+
+    expect(status).toBe(400);
+    expect(responseBody.error).toContain("120 characters or fewer");
+  });
+
+  it("rejects a payment reference with a line break", async () => {
+    const { status, body: responseBody } = await call(
+      payload({ payment_reference: "Check\n001" }),
+    );
+
+    expect(status).toBe(400);
+    expect(responseBody.error).toContain("single line");
+  });
+
+  it("rejects expense details on an allocation record", async () => {
+    const { status, body: responseBody } = await call(
+      payload({ type: "allocation", expense_date: "2026-12-01" }),
+    );
+
+    expect(status).toBe(400);
+    expect(responseBody.error).toContain("only valid for expense records");
+  });
+
+  it("rolls back the expense and queues recovery when details fail to save", async () => {
+    db().errors["expense_payment_details:insert"] = {
+      code: "XX000",
+      message: "details boom",
+    };
+
+    const { status, body: responseBody } = await call(
+      payload({ payment_reference: "Check 001" }),
+    );
+
+    expect(status).toBe(500);
+    expect(responseBody.error).toBe("Failed to save the expense payment details.");
+    expect(db().deleted).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          table: "expenses",
+          filters: expect.arrayContaining([
+            expect.objectContaining({
+              column: "id",
+              value: "mock-expenses-1",
+              mode: "eq",
+            }),
+          ]),
+        }),
+      ]),
+    );
+
+    const failure = db().upserted.find(
+      (entry) => entry.table === "blockchain_sync_failures",
+    );
+    expect(failure?.row).toMatchObject({
+      record_type: "expense",
+      last_error: "details boom",
+      payload: {
+        expense_date: "2026-12-01",
+        payment_reference: "Check 001",
+      },
+    });
+  });
+
+  it("reports a rollback failure explicitly", async () => {
+    db().errors["expense_payment_details:insert"] = {
+      code: "XX000",
+      message: "details boom",
+    };
+    db().errors["expenses:delete"] = { code: "XX000", message: "delete boom" };
+
+    const { status, body: responseBody } = await call(payload());
+
+    expect(status).toBe(500);
+    expect(responseBody.error).toContain("could not roll back");
+  });
+
+  it("maps a database constraint failure for details to a 400 error", async () => {
+    db().errors["expense_payment_details:insert"] = {
+      code: "23514",
+      message: "constraint violation",
+    };
+
+    const { status, body: responseBody } = await call(payload());
+
+    expect(status).toBe(400);
+    expect(responseBody.error).toContain("not valid");
   });
 });
 

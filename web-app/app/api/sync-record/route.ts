@@ -14,6 +14,12 @@ import {
 import { sepolia } from "viem/chains";
 import { SK_LEDGE_ABI, CONTRACT_ADDRESS } from "@/lib/contractConfig";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
+import {
+  expensePaymentDetailsWriteError,
+  hasExpenseDetailFields,
+  validateExpenseDetailsPayload,
+  type ValidatedExpenseDetails,
+} from "@/lib/expenseDetails";
 
 export const runtime = "nodejs";
 
@@ -176,6 +182,9 @@ export async function POST(req: NextRequest) {
       purpose,
       project_id,
       category,
+      expense_date,
+      payment_date,
+      payment_reference,
     } = payload;
 
     if (!isRecordType(type)) {
@@ -317,6 +326,23 @@ export async function POST(req: NextRequest) {
         );
       }
       expenseCategory = category.trim();
+    }
+
+    // Expense date and optional payment details are off-chain metadata on the
+    // expense record only. They are validated here and never added to a
+    // contract call or transaction purpose.
+    let expenseDetails: ValidatedExpenseDetails | null = null;
+    if (type === "expense") {
+      const validatedDetails = validateExpenseDetailsPayload(payload);
+      if ("error" in validatedDetails) {
+        return errorResponse(validatedDetails.error, 400);
+      }
+      expenseDetails = validatedDetails.value;
+    } else if (hasExpenseDetailFields(payload)) {
+      return errorResponse(
+        "Expense date and payment details are only valid for expense records.",
+        400,
+      );
     }
 
     const expectedContract = CONTRACT_ADDRESS;
@@ -555,6 +581,50 @@ export async function POST(req: NextRequest) {
       insertPayload.category = expenseCategory;
     }
 
+    const recoveryPayload: Record<string, unknown> = {
+      type,
+      blockchain_tx_hash: transactionHash,
+      contract_address: expectedContract,
+      official_address,
+      barangay: canonicalBarangay,
+      amount,
+      purpose,
+      ...(projectId ? { project_id: projectId } : {}),
+      ...(type === "expense" && expenseCategory
+        ? { category: expenseCategory }
+        : {}),
+      ...(type === "expense" && expenseDetails
+        ? {
+            expense_date: expenseDetails.expense_date,
+            payment_date: expenseDetails.payment_date,
+            payment_reference: expenseDetails.payment_reference,
+          }
+        : {}),
+    };
+
+    const queueRecovery = async (message: string) => {
+      const { error: recoveryError } = await supabaseAdmin
+        .from("blockchain_sync_failures")
+        .upsert(
+          {
+            user_id: user.id,
+            record_type: type,
+            blockchain_tx_hash: transactionHash,
+            payload: recoveryPayload,
+            status: "pending",
+            last_error: message,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "blockchain_tx_hash" },
+        );
+
+      if (recoveryError) {
+        console.error("Failed to record blockchain sync recovery item.", {
+          code: recoveryError.code,
+        });
+      }
+    };
+
     const { data: insertedData, error: insertError } = await supabaseAdmin
       .from(tableName)
       .insert([insertPayload])
@@ -590,46 +660,77 @@ export async function POST(req: NextRequest) {
         code: insertError.code,
       });
 
-      const { error: recoveryError } = await supabaseAdmin
-        .from("blockchain_sync_failures")
-        .upsert(
-          {
-            user_id: user.id,
-            record_type: type,
-            blockchain_tx_hash: transactionHash,
-            payload: {
-              type,
-              blockchain_tx_hash: transactionHash,
-              contract_address: expectedContract,
-              official_address,
-              barangay: canonicalBarangay,
-              amount,
-              purpose,
-              ...(projectId ? { project_id: projectId } : {}),
-              ...(type === "expense" && expenseCategory
-                ? { category: expenseCategory }
-                : {}),
-            },
-            status: "pending",
-            last_error: insertError.message,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "blockchain_tx_hash" },
-        );
-
-      if (recoveryError) {
-        console.error("Failed to record blockchain sync recovery item.", {
-          code: recoveryError.code,
-        });
-      }
+      await queueRecovery(insertError.message);
 
       return errorResponse("Failed to insert record into database.", 500);
+    }
+
+    let savedDetails: ValidatedExpenseDetails | null = null;
+
+    if (type === "expense" && expenseDetails) {
+      const expenseId =
+        typeof insertedData?.id === "string" ? insertedData.id : null;
+      const detailsPayload = {
+        expense_id: expenseId,
+        recorded_by: user.id,
+        expense_date: expenseDetails.expense_date,
+        payment_date: expenseDetails.payment_date,
+        payment_reference: expenseDetails.payment_reference,
+      };
+
+      const { error: detailsError } = await supabaseAdmin
+        .from("expense_payment_details")
+        .insert(detailsPayload);
+
+      if (detailsError || !expenseId) {
+        if (detailsError) {
+          console.error("Failed to save expense payment details.", {
+            code: detailsError.code,
+          });
+        }
+
+        // Roll back the expense row so the recovery queue can replay the
+        // full record without creating a duplicate transaction hash.
+        const { error: rollbackError } = await supabaseAdmin
+          .from("expenses")
+          .delete()
+          .eq("id", insertedData?.id ?? "");
+
+        if (rollbackError) {
+          console.error("Failed to roll back expense after details failure.", {
+            code: rollbackError.code,
+          });
+          return errorResponse(
+            "Failed to save expense payment details and could not roll back the expense record. Contact an administrator.",
+            500,
+          );
+        }
+
+        const mapped = detailsError
+          ? expensePaymentDetailsWriteError(detailsError)
+          : { error: "Failed to save the expense payment details.", status: 500 };
+
+        await queueRecovery(detailsError?.message || mapped.error);
+
+        return errorResponse(mapped.error, mapped.status);
+      }
+
+      savedDetails = expenseDetails;
     }
 
     return NextResponse.json(
       {
         message: "Record synchronized and verified successfully.",
-        data: insertedData,
+        data: {
+          ...insertedData,
+          ...(savedDetails
+            ? {
+                expense_date: savedDetails.expense_date,
+                payment_date: savedDetails.payment_date,
+                payment_reference: savedDetails.payment_reference,
+              }
+            : {}),
+        },
       },
       { status: 201 },
     );

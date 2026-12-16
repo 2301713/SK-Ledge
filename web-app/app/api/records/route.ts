@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
+import { EXPENSE_DETAIL_VIEW_ROLES } from "@/lib/expenseDetails";
 import {
   isRecordType,
   RECORD_TABLES,
@@ -127,6 +128,11 @@ export async function GET(req: NextRequest) {
     let readClient: SupabaseClient;
     let scopedBarangay = requestedBarangay;
     let selectColumns = "*";
+    let viewerProfile: {
+      role_type: string | null;
+      approval_status: string | null;
+      barangay: string | null;
+    } | null = null;
 
     if (isPublicScope) {
       // Public reads use the anon key so row-level security decides what is
@@ -192,12 +198,17 @@ export async function GET(req: NextRequest) {
         return errorResponse("Failed to verify user permissions.", 500);
       }
 
-      if (!profile?.role_type) {
+      if (
+        !profile?.role_type ||
+        profile.approval_status !== "approved"
+      ) {
         return errorResponse(
           "Forbidden. An approved user profile is required.",
           403,
         );
       }
+
+      viewerProfile = profile;
 
       if (BARANGAY_SCOPED_ROLES.includes(profile.role_type)) {
         const profileBarangay = canonicalizeBarangay(profile.barangay ?? "");
@@ -286,6 +297,86 @@ export async function GET(req: NextRequest) {
         return bTime - aTime;
       })
       .slice(0, limit);
+
+    // Off-chain expense date and payment details are attached only for the
+    // authenticated view of approved authorized roles. SK roles were already
+    // scoped to their own barangay above; oversight roles keep cross-barangay
+    // read access. The public projection never includes these fields.
+    const canViewExpenseDetails =
+      !isPublicScope &&
+      Boolean(viewerProfile?.approval_status === "approved") &&
+      (EXPENSE_DETAIL_VIEW_ROLES as readonly string[]).includes(
+        viewerProfile?.role_type ?? "",
+      );
+
+    if (canViewExpenseDetails) {
+      const expenseIds = [
+        ...new Set(
+          records
+            .filter(
+              (record) =>
+                record.record_type === "expense" &&
+                typeof record.id === "string",
+            )
+            .map((record) => record.id as string),
+        ),
+      ];
+
+      if (expenseIds.length > 0) {
+        const { data: detailRows, error: detailError } = await readClient
+          .from("expense_payment_details")
+          .select(
+            "expense_id, expense_date, payment_date, payment_reference",
+          )
+          .in("expense_id", expenseIds);
+
+        if (detailError) {
+          console.error("Failed to read expense payment details.", {
+            code: detailError.code,
+          });
+          return errorResponse(
+            "Failed to read expense payment details.",
+            500,
+          );
+        }
+
+        const detailsByExpense = new Map<
+          string,
+          {
+            expense_date?: string | null;
+            payment_date?: string | null;
+            payment_reference?: string | null;
+          }
+        >();
+
+        for (const row of detailRows ?? []) {
+          const expenseId = String(row.expense_id ?? "");
+          if (!expenseId) continue;
+          detailsByExpense.set(expenseId, {
+            expense_date:
+              typeof row.expense_date === "string" ? row.expense_date : null,
+            payment_date:
+              typeof row.payment_date === "string" ? row.payment_date : null,
+            payment_reference:
+              typeof row.payment_reference === "string"
+                ? row.payment_reference
+                : null,
+          });
+        }
+
+        for (const record of records) {
+          if (record.record_type !== "expense") continue;
+          const details =
+            typeof record.id === "string"
+              ? detailsByExpense.get(record.id)
+              : undefined;
+          if (!details) continue;
+          record.expense_date = details.expense_date ?? null;
+          record.payment_date = details.payment_date ?? null;
+          record.payment_reference = details.payment_reference ?? null;
+        }
+      }
+    }
 
     return NextResponse.json({
       data: records,

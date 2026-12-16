@@ -43,6 +43,9 @@ export interface DisbursementItem {
   category: string;
   amount: number;
   dateSubmitted: string;
+  expenseDate: string | null;
+  paymentDate: string | null;
+  paymentReference: string | null;
   compliance: "Clean" | "Flagged" | "Pending Docs";
   brgy: string;
   purpose: string;
@@ -226,6 +229,14 @@ export default function DisbursementsPage() {
         category: item.category || "General MOOE",
         amount: pesoAmount,
         dateSubmitted,
+        expenseDate:
+          typeof item.expense_date === "string" ? item.expense_date : null,
+        paymentDate:
+          typeof item.payment_date === "string" ? item.payment_date : null,
+        paymentReference:
+          typeof item.payment_reference === "string"
+            ? item.payment_reference
+            : null,
         compliance: latestAudit
           ? AUDIT_COMPLIANCE_LABELS[latestAudit.status]
           : mapCompliance(
@@ -266,6 +277,9 @@ export default function DisbursementsPage() {
         "Category",
         "Amount (PHP)",
         "Submitted",
+        "Expense Date",
+        "Payment Date",
+        "Payment Reference",
         "Documents",
         "Audit status",
         "Findings",
@@ -278,6 +292,9 @@ export default function DisbursementsPage() {
         item.category,
         item.amount.toFixed(2),
         item.dateSubmitted,
+        item.expenseDate ?? "",
+        item.paymentDate ?? "",
+        item.paymentReference ?? "",
         item.compliance,
         item.audit ? AUDIT_STATUS_LABELS[item.audit.status] : "Not reviewed",
         item.audit?.findings ?? "",
@@ -567,6 +584,18 @@ export default function DisbursementsPage() {
               value: formatCurrency(detailsExpense.amount),
             },
             { label: "Date submitted", value: detailsExpense.dateSubmitted },
+            {
+              label: "Expense date",
+              value: detailsExpense.expenseDate ?? "Not recorded",
+            },
+            {
+              label: "Payment date",
+              value: detailsExpense.paymentDate ?? "Not recorded",
+            },
+            {
+              label: "Payment reference",
+              value: detailsExpense.paymentReference ?? "Not supplied",
+            },
             { label: "Purpose", value: detailsExpense.purpose },
             {
               label: "Documents",

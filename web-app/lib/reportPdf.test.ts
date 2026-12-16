@@ -21,6 +21,9 @@ function liquidation(rows: number): LiquidationReport {
     meta,
     rows: Array.from({ length: rows }, (_, index) => ({
       date: "2026-02-01",
+      expenseDate: "2026-01-28",
+      paymentDate: "2026-02-02",
+      paymentReference: "Check No. 001234",
       dvNumber: `DV-${index + 1}`,
       payee: "Supplier",
       purpose: "Office supplies",

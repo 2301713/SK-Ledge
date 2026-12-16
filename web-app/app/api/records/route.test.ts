@@ -25,6 +25,7 @@ vi.mock("@supabase/supabase-js", () => {
       order: () => builder,
       limit: () => builder,
       eq: () => builder,
+      in: () => builder,
       gte: (column: string, value: string) => {
         mocks.rangeFilters.push({ table, op: "gte", column, value });
         return builder;
@@ -250,5 +251,126 @@ describe("GET /api/records authenticated scope", () => {
 
     expect(status).toBe(403);
     expect(body.error).toContain("approved user profile");
+  });
+
+  it("returns 403 when the profile is not approved", async () => {
+    mocks.currentUser = { id: "user-1" };
+    mocks.profile = {
+      role_type: "SK_Treasurer",
+      approval_status: "pending",
+      barangay: "Adia, Agoncillo",
+    };
+
+    const { status, body } = await call("");
+
+    expect(status).toBe(403);
+    expect(body.error).toContain("approved user profile");
+  });
+});
+
+describe("GET /api/records expense payment details", () => {
+  it("merges saved expense date and payment details for an approved Treasurer", async () => {
+    mocks.currentUser = { id: "user-1" };
+    mocks.profile = {
+      role_type: "SK_Treasurer",
+      approval_status: "approved",
+      barangay: "Adia, Agoncillo",
+    };
+    mocks.tableData = {
+      allocations: [],
+      awards: [],
+      expenses: [
+        {
+          id: "expense-1",
+          amount: 100000,
+          created_at: "2026-03-01T00:00:00.000Z",
+          barangay: "Adia, Agoncillo",
+        },
+      ],
+      expense_payment_details: [
+        {
+          expense_id: "expense-1",
+          expense_date: "2026-02-20",
+          payment_date: "2026-02-25",
+          payment_reference: "Check No. 001234",
+        },
+      ],
+    };
+
+    const { status, body } = await call("?type=expense");
+
+    expect(status).toBe(200);
+    expect(body.data[0]).toMatchObject({
+      id: "expense-1",
+      expense_date: "2026-02-20",
+      payment_date: "2026-02-25",
+      payment_reference: "Check No. 001234",
+    });
+    expect(mocks.selects).toEqual(
+      expect.arrayContaining([
+        {
+          table: "expense_payment_details",
+          columns: "expense_id, expense_date, payment_date, payment_reference",
+        },
+      ]),
+    );
+  });
+
+  it("does not return payment details to an unauthorized role", async () => {
+    mocks.currentUser = { id: "user-1" };
+    mocks.profile = {
+      role_type: "SK_Secretary",
+      approval_status: "approved",
+      barangay: "Adia, Agoncillo",
+    };
+    mocks.tableData = {
+      allocations: [],
+      awards: [],
+      expenses: [
+        {
+          id: "expense-1",
+          amount: 100000,
+          created_at: "2026-03-01T00:00:00.000Z",
+          barangay: "Adia, Agoncillo",
+        },
+      ],
+      expense_payment_details: [
+        {
+          expense_id: "expense-1",
+          expense_date: "2026-02-20",
+          payment_date: "2026-02-25",
+          payment_reference: "Check No. 001234",
+        },
+      ],
+    };
+
+    const { status, body } = await call("?type=expense");
+
+    expect(status).toBe(200);
+    expect(body.data[0]).not.toHaveProperty("expense_date");
+    expect(body.data[0]).not.toHaveProperty("payment_date");
+    expect(body.data[0]).not.toHaveProperty("payment_reference");
+  });
+
+  it("never queries payment details for public scope", async () => {
+    mocks.tableData = {
+      allocations: [],
+      awards: [],
+      expenses: [
+        {
+          amount: 100000,
+          created_at: "2026-03-01T00:00:00.000Z",
+          barangay: "Adia, Agoncillo",
+        },
+      ],
+    };
+
+    const { status, body } = await call("?scope=public");
+
+    expect(status).toBe(200);
+    expect(body.data[0]).not.toHaveProperty("payment_reference");
+    expect(mocks.selects.some((s) => s.table === "expense_payment_details")).toBe(
+      false,
+    );
   });
 });

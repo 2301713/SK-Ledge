@@ -39,6 +39,10 @@ export interface LedgerRecord {
   reference_number?: string | null;
   date_submitted?: string | null;
   compliance_status?: string | null;
+  // Off-chain expense date and payment details (YYYY-MM-DD / text).
+  expense_date?: string | null;
+  payment_date?: string | null;
+  payment_reference?: string | null;
   [key: string]: unknown;
 }
 
