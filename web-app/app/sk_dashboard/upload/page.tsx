@@ -5,6 +5,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   DragEvent,
   ChangeEvent,
 } from "react";
@@ -13,6 +14,7 @@ import SideBar from "@/components/dashboard/SideBar";
 import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
+import TablePager from "@/components/dashboard/ui/TablePager";
 import { supabase } from "@/lib/supabase";
 import { UserAccount } from "@/lib/useAuthStore";
 import { useToast } from "@/lib/useToast";
@@ -48,12 +50,15 @@ type VaultDocument = {
 
 const DOCUMENT_KIND_LABELS: Record<string, string> = {
   receipt: "Receipt",
-  liquidation_report: "Liquidation report",
+  liquidation_report: "Liquidation report (uploaded)",
   supporting_document: "Supporting document",
+  generated_report: "SK-Ledge generated report",
 };
 
 const ACCEPTED_FILE_TYPES =
   "application/pdf,image/jpeg,image/png,image/webp";
+
+const VAULT_PAGE_SIZE = 5;
 
 export default function SKUploadPage() {
   const router = useRouter();
@@ -73,32 +78,62 @@ export default function SKUploadPage() {
 
   // FILED DOCUMENTS
   const [vaultDocuments, setVaultDocuments] = useState<VaultDocument[]>([]);
+  const [vaultTotal, setVaultTotal] = useState(0);
+  const [vaultPage, setVaultPage] = useState(1);
   const [isLoadingDocuments, setIsLoadingDocuments] = useState(false);
+  const vaultRequestId = useRef(0);
 
-  const loadVaultDocuments = useCallback(async (userId: string) => {
-    setIsLoadingDocuments(true);
+  const loadVaultDocuments = useCallback(
+    async (userId: string, page: number = 1) => {
+      const requestId = ++vaultRequestId.current;
+      const from = (page - 1) * VAULT_PAGE_SIZE;
+      const to = from + VAULT_PAGE_SIZE - 1;
+      setIsLoadingDocuments(true);
 
-    try {
-      const { data, error } = await supabase
-        .from("documents")
-        .select(
-          "id, file_name, document_kind, size_bytes, sha256, created_at",
-        )
-        .eq("uploaded_by", userId)
-        .order("created_at", { ascending: false })
-        .limit(20);
+      try {
+        const { data, count, error } = await supabase
+          .from("documents")
+          .select(
+            "id, file_name, document_kind, size_bytes, sha256, created_at",
+            { count: "exact" },
+          )
+          .eq("uploaded_by", userId)
+          .order("created_at", { ascending: false })
+          .range(from, to);
 
-      if (error) {
-        throw new Error(error.message);
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        if (requestId !== vaultRequestId.current) return;
+
+        const total = count ?? 0;
+        const totalPages = Math.max(1, Math.ceil(total / VAULT_PAGE_SIZE));
+
+        // Step back if the current page no longer has rows.
+        if (page > totalPages) {
+          void loadVaultDocuments(userId, totalPages);
+          return;
+        }
+
+        setVaultDocuments((data ?? []) as VaultDocument[]);
+        setVaultTotal(total);
+        setVaultPage(page);
+      } catch (err) {
+        console.error("Failed to load vault documents:", err);
+      } finally {
+        if (requestId === vaultRequestId.current) {
+          setIsLoadingDocuments(false);
+        }
       }
+    },
+    [],
+  );
 
-      setVaultDocuments((data ?? []) as VaultDocument[]);
-    } catch (err) {
-      console.error("Failed to load vault documents:", err);
-    } finally {
-      setIsLoadingDocuments(false);
-    }
-  }, []);
+  const vaultTotalPages = Math.max(
+    1,
+    Math.ceil(vaultTotal / VAULT_PAGE_SIZE),
+  );
 
   // AUTHENTICATION
   useEffect(() => {
@@ -303,7 +338,7 @@ export default function SKUploadPage() {
       toast.success(
         `${uploadedIds.size} document${uploadedIds.size === 1 ? "" : "s"} stored in the vault.`,
       );
-      void loadVaultDocuments(currentUser.id);
+      void loadVaultDocuments(currentUser.id, 1);
     }
 
     if (failures.length > 0) {
@@ -546,12 +581,12 @@ export default function SKUploadPage() {
             subtitle="Your most recent uploads"
             action={
               <span className="rounded-full bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">
-                {vaultDocuments.length}
+                {vaultTotal}
               </span>
             }
           />
 
-          {isLoadingDocuments ? (
+          {isLoadingDocuments && vaultDocuments.length === 0 ? (
             <p className="py-8 text-center text-xs font-medium text-secondary-foreground">
               Loading filed documents…
             </p>
@@ -568,7 +603,10 @@ export default function SKUploadPage() {
               </p>
             </div>
           ) : (
-            <div className="max-h-96 space-y-2 overflow-y-auto pr-2 custom-scrollbar">
+            <div>
+              <div
+                className={`space-y-2 ${isLoadingDocuments ? "opacity-50" : ""}`}
+              >
               {vaultDocuments.map((document) => (
                 <div
                   key={document.id}
@@ -609,6 +647,17 @@ export default function SKUploadPage() {
                   </a>
                 </div>
               ))}
+              </div>
+              <TablePager
+                page={vaultPage}
+                totalPages={vaultTotalPages}
+                totalItems={vaultTotal}
+                pageSize={VAULT_PAGE_SIZE}
+                label="filed documents"
+                onChange={(page) => {
+                  if (currentUser) void loadVaultDocuments(currentUser.id, page);
+                }}
+              />
             </div>
           )}
         </Card>

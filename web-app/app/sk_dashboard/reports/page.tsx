@@ -15,13 +15,16 @@ import {
   buildReport,
   formatPercent,
   formatPesos,
+  reportFileName,
   type GeneratedReport,
   type ReceiptLookup,
   type ReportKind,
   type ReportMeta,
 } from "@/lib/reports";
 import {
+  Archive,
   Download,
+  Loader2,
   Calendar,
   CheckCircle2,
   AlertCircle,
@@ -29,6 +32,34 @@ import {
   Receipt,
   TrendingUp,
 } from "lucide-react";
+
+interface ArchivedReport {
+  id: string;
+  documentId: string;
+  reportKind: ReportKind;
+  periodStart: string;
+  periodEnd: string;
+  includeReceipts: boolean;
+  barangay: string;
+  recordedAt: string;
+  document: {
+    fileName: string;
+    sha256: string;
+    sizeBytes: number;
+  } | null;
+  links: { projectIds: number[]; expenseIds: string[] };
+  url: string;
+}
+
+interface SourceLinkOptions {
+  projects: { id: number; label: string }[];
+  expenses: { id: string; label: string }[];
+}
+
+const REPORT_KIND_LABELS: Record<ReportKind, string> = {
+  liquidation: "Liquidation Report",
+  "financial-summary": "Financial Summary",
+};
 
 interface ReportTemplate {
   id: string;
@@ -106,6 +137,21 @@ export default function ReportsPage() {
   const [generatedReports, setGeneratedReports] = useState<
     GeneratedReport[] | null
   >(null);
+  const [sourceLinkOptions, setSourceLinkOptions] =
+    useState<SourceLinkOptions | null>(null);
+  const [savingArchiveKind, setSavingArchiveKind] =
+    useState<ReportKind | null>(null);
+  const [linkSelections, setLinkSelections] = useState<
+    Record<string, { projectIds: number[]; expenseIds: string[] }>
+  >({});
+  const [archivedReports, setArchivedReports] = useState<ArchivedReport[]>([]);
+  const [isLoadingArchived, setIsLoadingArchived] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [archiveFilters, setArchiveFilters] = useState({
+    reportKind: "",
+    periodStart: "",
+    periodEnd: "",
+  });
 
   // Step 1: Report Selection
   const [selectedReports, setSelectedReports] = useState<string[]>([
@@ -186,6 +232,49 @@ export default function ReportsPage() {
 
     fetchUserProfile();
   }, [router]);
+
+  const loadArchivedReports = async (filters = archiveFilters) => {
+    setIsLoadingArchived(true);
+    setArchiveError(null);
+
+    try {
+      const params = new URLSearchParams();
+      if (filters.reportKind) params.set("report_kind", filters.reportKind);
+      if (filters.periodStart) params.set("period_start", filters.periodStart);
+      if (filters.periodEnd) params.set("period_end", filters.periodEnd);
+      const query = params.toString();
+
+      const response = await fetch(
+        `/api/report-archives${query ? `?${query}` : ""}`,
+        { cache: "no-store", credentials: "same-origin" },
+      );
+      const body = (await response.json().catch(() => null)) as {
+        data?: ArchivedReport[];
+        error?: string;
+      } | null;
+
+      if (!response.ok) {
+        throw new Error(body?.error || "Failed to load archived reports.");
+      }
+
+      setArchivedReports(Array.isArray(body?.data) ? body.data : []);
+    } catch (err) {
+      setArchivedReports([]);
+      setArchiveError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load archived reports.",
+      );
+    } finally {
+      setIsLoadingArchived(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!currentUser) return;
+    void loadArchivedReports(archiveFilters);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser, archiveFilters]);
 
   const toggleReportSelection = (reportId: string) => {
     const template = REPORT_TEMPLATES.find((t) => t.id === reportId);
@@ -289,6 +378,33 @@ export default function ReportsPage() {
         buildReport(kind as ReportKind, records, receipts, meta),
       );
 
+      const expenseRows = records.filter(
+        (record) =>
+          record.record_type === "expense" && typeof record.id === "string",
+      );
+      const projectIds = new Set<number>();
+      for (const record of records) {
+        if (
+          record.record_type === "expense" &&
+          record.project_id !== null &&
+          record.project_id !== undefined &&
+          /^[1-9]\d*$/.test(String(record.project_id))
+        ) {
+          projectIds.add(Number(record.project_id));
+        }
+      }
+
+      setSourceLinkOptions({
+        projects: [...projectIds].map((id) => ({
+          id,
+          label: `Project #${id}`,
+        })),
+        expenses: expenseRows.map((record) => ({
+          id: record.id as string,
+          label: `${String(record.dv_number ?? record.reference_number ?? record.id)} — ${String(record.payee ?? "Expense")} (₱${formatPesos(Number(record.amount) || 0)})`,
+        })),
+      });
+      setLinkSelections({});
       setGeneratedReports(reports);
       toast.success(
         `Generated ${reports.length} report${reports.length === 1 ? "" : "s"}. Download ${reports.length === 1 ? "it" : "them"} below.`,
@@ -299,6 +415,110 @@ export default function ReportsPage() {
       toast.error(message);
     } finally {
       setIsGenerating(false);
+    }
+  };
+
+  const toggleProjectLink = (kind: ReportKind, id: number) => {
+    setLinkSelections((prev) => {
+      const current = prev[kind] ?? { projectIds: [], expenseIds: [] };
+      return {
+        ...prev,
+        [kind]: {
+          ...current,
+          projectIds: current.projectIds.includes(id)
+            ? current.projectIds.filter((value) => value !== id)
+            : [...current.projectIds, id],
+        },
+      };
+    });
+  };
+
+  const toggleExpenseLink = (kind: ReportKind, id: string) => {
+    setLinkSelections((prev) => {
+      const current = prev[kind] ?? { projectIds: [], expenseIds: [] };
+      return {
+        ...prev,
+        [kind]: {
+          ...current,
+          expenseIds: current.expenseIds.includes(id)
+            ? current.expenseIds.filter((value) => value !== id)
+            : [...current.expenseIds, id],
+        },
+      };
+    });
+  };
+
+  const saveReportArchive = async (report: GeneratedReport) => {
+    if (!currentUser) {
+      toast.error("Your profile is still loading. Try again in a moment.");
+      return;
+    }
+
+    setSavingArchiveKind(report.kind);
+
+    try {
+      let bytes: ArrayBuffer;
+      try {
+        const { buildReportPdf } = await import("@/lib/reportPdf");
+        bytes = buildReportPdf(report).output("arraybuffer") as ArrayBuffer;
+      } catch (err) {
+        console.error("Failed to build report PDF.", err);
+        throw new Error("Failed to build the PDF file. Try again.");
+      }
+
+      const fileName = reportFileName(
+        report.kind,
+        report.meta.barangay,
+        report.meta.periodStart,
+        report.meta.periodEnd,
+      );
+      const form = new FormData();
+      form.append(
+        "file",
+        new File([bytes], fileName, { type: "application/pdf" }),
+      );
+      form.append("report_kind", report.kind);
+      form.append("period_start", report.meta.periodStart);
+      form.append("period_end", report.meta.periodEnd);
+      form.append("include_receipts", String(report.meta.includeReceipts));
+
+      const links = linkSelections[report.kind] ?? {
+        projectIds: [],
+        expenseIds: [],
+      };
+      for (const projectId of links.projectIds) {
+        form.append("project_ids", String(projectId));
+      }
+      for (const expenseId of links.expenseIds) {
+        form.append("expense_ids", expenseId);
+      }
+
+      const response = await fetch("/api/report-archives", {
+        method: "POST",
+        body: form,
+        credentials: "same-origin",
+      });
+      const body = (await response.json().catch(() => null)) as {
+        data?: { id?: string };
+        error?: string;
+      } | null;
+
+      if (!response.ok || !body?.data?.id) {
+        throw new Error(
+          body?.error || "Failed to save the report to the private vault.",
+        );
+      }
+
+      toast.success("Report saved to the private vault.");
+      await loadArchivedReports();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Failed to save the report to the private vault.",
+      );
+    } finally {
+      setSavingArchiveKind(null);
     }
   };
 
@@ -578,29 +798,117 @@ export default function ReportsPage() {
                         ? `${report.rows.length} expense row${report.rows.length === 1 ? "" : "s"} • ₱${formatPesos(report.totalCentavos)} total${report.missingReceipts ? ` • ${report.missingReceipts} without receipts` : ""}`
                         : `Utilization ${formatPercent(report.totals.utilization)} • ₱${formatPesos(report.totals.expenseCentavos)} expenses • ₱${formatPesos(report.totals.remainingCentavos)} remaining`;
 
+                    const links = linkSelections[report.kind] ?? {
+                      projectIds: [],
+                      expenseIds: [],
+                    };
+
                     return (
                       <div
                         key={report.kind}
-                        className="flex flex-col gap-3 rounded-2xl border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
+                        className="space-y-3 rounded-2xl border border-border p-4"
                       >
-                        <div>
-                          <p className="font-bold text-primary-foreground">
-                            {report.kind === "liquidation"
-                              ? "Liquidation Report"
-                              : "Financial Summary"}
-                          </p>
-                          <p className="text-xs text-secondary-foreground">
-                            {summary}
-                          </p>
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <p className="font-bold text-primary-foreground">
+                              {REPORT_KIND_LABELS[report.kind]}
+                            </p>
+                            <p className="text-xs text-secondary-foreground">
+                              {summary}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void downloadReportPdf(report)}
+                              className="flex items-center justify-center gap-2 rounded-xl border border-primary px-4 py-2 text-sm font-bold text-primary transition-colors hover:bg-primary hover:text-white"
+                            >
+                              <Download size={16} />
+                              Download PDF
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void saveReportArchive(report)}
+                              disabled={savingArchiveKind !== null}
+                              className="flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-secondary-foreground/30"
+                            >
+                              {savingArchiveKind === report.kind ? (
+                                <Loader2 size={16} className="animate-spin" />
+                              ) : (
+                                <Archive size={16} />
+                              )}
+                              {savingArchiveKind === report.kind
+                                ? "Saving..."
+                                : "Save to vault"}
+                            </button>
+                          </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => void downloadReportPdf(report)}
-                          className="flex items-center justify-center gap-2 rounded-xl border border-primary px-4 py-2 text-sm font-bold text-primary transition-colors hover:bg-primary hover:text-white"
-                        >
-                          <Download size={16} />
-                          Download PDF
-                        </button>
+
+                        {sourceLinkOptions &&
+                        (sourceLinkOptions.projects.length > 0 ||
+                          sourceLinkOptions.expenses.length > 0) ? (
+                          <details className="rounded-xl border border-border bg-secondary/30 p-3">
+                            <summary className="cursor-pointer text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
+                              Optional record links ({links.projectIds.length + links.expenseIds.length} selected)
+                            </summary>
+                            <p className="mt-1 text-[10px] text-secondary-foreground">
+                              Only link records that are source records of this report. Links are optional and must belong to your barangay.
+                            </p>
+                            {sourceLinkOptions.projects.length > 0 ? (
+                              <div className="mt-3">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                                  Projects
+                                </p>
+                                <div className="mt-1 flex flex-wrap gap-2">
+                                  {sourceLinkOptions.projects.map((project) => (
+                                    <label
+                                      key={project.id}
+                                      className="flex items-center gap-1.5 rounded-lg border border-border bg-white px-2 py-1 text-[11px] text-primary-foreground"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={links.projectIds.includes(project.id)}
+                                        onChange={() =>
+                                          toggleProjectLink(report.kind, project.id)
+                                        }
+                                      />
+                                      {project.label}
+                                    </label>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : null}
+                            {sourceLinkOptions.expenses.length > 0 ? (
+                              <div className="mt-3">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                                  Expenses
+                                </p>
+                                <div className="mt-1 max-h-40 space-y-1 overflow-y-auto">
+                                  {sourceLinkOptions.expenses.slice(0, 100).map((expense) => (
+                                    <label
+                                      key={expense.id}
+                                      className="flex items-center gap-1.5 text-[11px] text-primary-foreground"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={links.expenseIds.includes(expense.id)}
+                                        onChange={() =>
+                                          toggleExpenseLink(report.kind, expense.id)
+                                        }
+                                      />
+                                      <span className="truncate">{expense.label}</span>
+                                    </label>
+                                  ))}
+                                </div>
+                                {sourceLinkOptions.expenses.length > 100 ? (
+                                  <p className="mt-1 text-[10px] text-secondary-foreground">
+                                    Showing the first 100 expenses in this period.
+                                  </p>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </details>
+                        ) : null}
                       </div>
                     );
                   })}
@@ -615,13 +923,152 @@ export default function ReportsPage() {
 
                   <p className="text-xs text-secondary-foreground">
                     Files are generated locally from ledger data for your barangay.
-                    Nothing is emailed or stored.
+                    Download them, or save a copy to the private vault. Archived
+                    reports record the generated file; they are not an official COA
+                    approval.
                   </p>
                 </div>
               </Card>
             )}
           </div>
         )}
+
+        {/* ARCHIVED REPORTS */}
+        <Card>
+          <CardHeader
+            eyebrow="Private vault"
+            title="Archived reports"
+            subtitle="Generated report PDFs saved for your barangay"
+          />
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label
+                htmlFor="archive-kind-filter"
+                className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+              >
+                Report type
+              </label>
+              <select
+                id="archive-kind-filter"
+                value={archiveFilters.reportKind}
+                onChange={(event) =>
+                  setArchiveFilters((prev) => ({
+                    ...prev,
+                    reportKind: event.target.value,
+                  }))
+                }
+                className="mt-1 rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-primary-foreground"
+              >
+                <option value="">All types</option>
+                <option value="liquidation">Liquidation Report</option>
+                <option value="financial-summary">Financial Summary</option>
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="archive-start-filter"
+                className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+              >
+                Period start
+              </label>
+              <input
+                id="archive-start-filter"
+                type="date"
+                value={archiveFilters.periodStart}
+                onChange={(event) =>
+                  setArchiveFilters((prev) => ({
+                    ...prev,
+                    periodStart: event.target.value,
+                  }))
+                }
+                className="mt-1 rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-primary-foreground"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="archive-end-filter"
+                className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+              >
+                Period end
+              </label>
+              <input
+                id="archive-end-filter"
+                type="date"
+                value={archiveFilters.periodEnd}
+                onChange={(event) =>
+                  setArchiveFilters((prev) => ({
+                    ...prev,
+                    periodEnd: event.target.value,
+                  }))
+                }
+                className="mt-1 rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-primary-foreground"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setArchiveFilters({ reportKind: "", periodStart: "", periodEnd: "" })
+              }
+              className="rounded-xl border border-border px-3 py-2 text-xs font-bold text-secondary-foreground hover:bg-secondary"
+            >
+              Clear filters
+            </button>
+          </div>
+
+          <div className="mt-4 space-y-2">
+            {isLoadingArchived ? (
+              <p className="flex items-center gap-2 py-4 text-xs text-secondary-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Loading archived reports…
+              </p>
+            ) : archiveError ? (
+              <p className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs font-medium text-danger">
+                {archiveError}
+              </p>
+            ) : archivedReports.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border p-3 text-xs text-secondary-foreground">
+                No archived reports match these filters.
+              </p>
+            ) : (
+              archivedReports.map((archive) => (
+                <div
+                  key={archive.id}
+                  className="flex flex-col gap-2 rounded-xl border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-primary-foreground">
+                      {REPORT_KIND_LABELS[archive.reportKind] ?? archive.reportKind}
+                    </p>
+                    <p className="text-[11px] text-secondary-foreground">
+                      Period {archive.periodStart} to {archive.periodEnd} · Recorded{" "}
+                      {new Date(archive.recordedAt).toLocaleString("en-PH")}
+                    </p>
+                    <p className="truncate text-[11px] text-secondary-foreground">
+                      {archive.document?.fileName ?? "Report file"}
+                      {archive.document
+                        ? ` · SHA-256 ${archive.document.sha256.slice(0, 12)}…`
+                        : ""}
+                    </p>
+                    {archive.links.projectIds.length > 0 ||
+                    archive.links.expenseIds.length > 0 ? (
+                      <p className="text-[10px] text-secondary-foreground">
+                        Linked projects: {archive.links.projectIds.join(", ") || "none"} · Linked expenses: {archive.links.expenseIds.length}
+                      </p>
+                    ) : null}
+                  </div>
+                  <a
+                    href={archive.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 rounded-lg border border-primary/20 bg-primary/5 px-3 py-1.5 text-center text-[10px] font-bold uppercase tracking-wider text-primary transition-colors hover:bg-primary/10"
+                  >
+                    View PDF
+                  </a>
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
 
         {/* NAVIGATION BUTTONS */}
         <div className="flex items-center justify-between border-t border-border pt-6">

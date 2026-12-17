@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   allocationError: null as { code?: string } | null,
   coaAuditReview: null as Record<string, unknown> | null,
   coaAuditReviewError: null as { code?: string } | null,
+  reportArchive: null as Record<string, unknown> | null,
+  reportArchiveError: null as { code?: string } | null,
   minutesLink: null as Record<string, unknown> | null,
   resolutionLink: null as Record<string, unknown> | null,
   linkError: null as { code?: string } | null,
@@ -84,6 +86,12 @@ vi.mock("@supabase/supabase-js", () => {
         return {
           data: mocks.coaAuditReview,
           error: mocks.coaAuditReviewError,
+        };
+      }
+      if (table === "report_archives") {
+        return {
+          data: mocks.reportArchive,
+          error: mocks.reportArchiveError,
         };
       }
       if (table === "project_decisions") {
@@ -216,6 +224,8 @@ beforeEach(() => {
   mocks.allocationError = null;
   mocks.coaAuditReview = null;
   mocks.coaAuditReviewError = null;
+  mocks.reportArchive = null;
+  mocks.reportArchiveError = null;
   mocks.minutesLink = null;
   mocks.resolutionLink = null;
   mocks.linkError = null;
@@ -757,5 +767,107 @@ describe("DELETE /api/documents/[id] unfiled decision cleanup", () => {
     const { status } = await callDelete();
 
     expect(status).toBe(404);
+  });
+});
+
+describe("GET /api/documents/[id] generated report archive access", () => {
+  beforeEach(() => {
+    mocks.currentUser = { id: "treasurer-1" };
+    mocks.profile = {
+      role_type: "SK_Treasurer",
+      approval_status: "approved",
+      barangay: "Adia",
+    };
+    mocks.document = {
+      id: DOCUMENT_ID,
+      uploaded_by: "treasurer-1",
+      storage_path: "treasurer-1/generated-report.pdf",
+      document_kind: "generated_report",
+      project_id: null,
+      received_fund_id: null,
+      procurement_method_id: null,
+      abyip_ppa_id: null,
+      allocation_id: null,
+      expense_audit_id: null,
+      expense_id: null,
+    };
+    mocks.reportArchive = {
+      id: "archive-1",
+      barangay: "Adia, Agoncillo",
+    };
+  });
+
+  it("lets the approved same-barangay uploader open the archived PDF", async () => {
+    const { status, location } = await callGet();
+
+    expect(status).toBe(307);
+    expect(location).toBe(mocks.signedUrl);
+    expect(mocks.signedUrlRequests).toEqual(["treasurer-1/generated-report.pdf"]);
+  });
+
+  it.each([
+    ["SK_Chairperson", "approved", "Adia"],
+    ["COA", "approved", null],
+    ["Admin", "approved", null],
+    ["SK_Federation", "approved", null],
+  ])(
+    "allows approved oversight or same-barangay role %s",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+      expect(status).toBe(307);
+    },
+  );
+
+  it.each([
+    ["SK_Treasurer", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Chairperson", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Treasurer", "pending", "Adia, Agoncillo"],
+    ["Vendor", "approved", "Adia, Agoncillo"],
+    ["BMO", "approved", "Adia, Agoncillo"],
+  ])(
+    "rejects other-barangay, unapproved, or unauthorized role %s (%s, %s)",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+
+      expect(status).toBe(403);
+      expect(mocks.signedUrlRequests).toHaveLength(0);
+    },
+  );
+
+  it("rejects a report file without its archive metadata link", async () => {
+    mocks.reportArchive = null;
+
+    const { status } = await callGet();
+
+    expect(status).toBe(403);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("returns 500 when the archive owner lookup fails", async () => {
+    mocks.reportArchiveError = { code: "XX000" };
+
+    const { status } = await callGet();
+
+    expect(status).toBe(500);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("does not allow deleting an archived generated report", async () => {
+    const { status } = await callDelete();
+
+    expect(status).toBe(403);
+    expect(mocks.removals).toHaveLength(0);
   });
 });

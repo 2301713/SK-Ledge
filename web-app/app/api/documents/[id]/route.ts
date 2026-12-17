@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import { COA_AUDIT_SUPPORT_KIND } from "@/lib/auditEvidence";
 import { isProjectDecisionDocumentKind } from "@/lib/projectDecision";
+import { GENERATED_REPORT_DOCUMENT_KIND } from "@/lib/reportArchive";
 import { RECEIPT_BUCKET } from "@/lib/receipts";
 
 export const runtime = "nodejs";
@@ -108,13 +109,16 @@ export async function GET(
     const isCoaAuditDocument =
       Boolean(document.expense_audit_id) ||
       document.document_kind === COA_AUDIT_SUPPORT_KIND;
+    const isReportArchiveDocument =
+      document.document_kind === GENERATED_REPORT_DOCUMENT_KIND;
     const restricted =
       isProjectDecisionDocumentKind(document.document_kind) ||
       isReceivedFundDocument ||
       isProcurementDocument ||
       isAbyipBudgetDocument ||
       isAllocationDocument ||
-      isCoaAuditDocument;
+      isCoaAuditDocument ||
+      isReportArchiveDocument;
 
     if (restricted || document.uploaded_by !== user.id) {
       const { data: profile, error: profileError } = await admin
@@ -324,6 +328,65 @@ export async function GET(
             "Forbidden. The audit review link could not be verified.",
             403,
           );
+        }
+      } else if (isReportArchiveDocument) {
+        // Generated report archives are readable by approved oversight roles
+        // in any barangay and by approved SK officials in the archive barangay.
+        const globalViewer = ["Admin", "COA", "SK_Federation"].includes(
+          profile.role_type,
+        );
+
+        if (
+          !globalViewer &&
+          !["SK_Chairperson", "SK_Treasurer"].includes(profile.role_type)
+        ) {
+          return errorResponse(
+            "Forbidden. You may not view this archived report.",
+            403,
+          );
+        }
+
+        const { data: archive, error: archiveError } = await admin
+          .from("report_archives")
+          .select("id, barangay")
+          .eq("document_id", document.id)
+          .maybeSingle();
+
+        if (archiveError) {
+          console.error("Failed to load archived report owner.", {
+            code: archiveError.code,
+          });
+          return errorResponse(
+            "Failed to verify document permissions.",
+            500,
+          );
+        }
+
+        if (!archive) {
+          return errorResponse(
+            "Forbidden. The report archive link could not be verified.",
+            403,
+          );
+        }
+
+        if (!globalViewer) {
+          const archiveBarangay = canonicalizeBarangay(
+            archive.barangay ?? "",
+          );
+          const officialBarangay = canonicalizeBarangay(
+            profile.barangay ?? "",
+          );
+
+          if (
+            !archiveBarangay ||
+            !officialBarangay ||
+            archiveBarangay !== officialBarangay
+          ) {
+            return errorResponse(
+              "Forbidden. You may not view archived reports from another barangay.",
+              403,
+            );
+          }
         }
       } else if (restricted) {
         // Meeting minutes and resolutions are restricted to the approved SK
