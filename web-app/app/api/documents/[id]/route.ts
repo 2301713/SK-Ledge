@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
+import { COA_AUDIT_SUPPORT_KIND } from "@/lib/auditEvidence";
 import { isProjectDecisionDocumentKind } from "@/lib/projectDecision";
 import { RECEIPT_BUCKET } from "@/lib/receipts";
 
@@ -84,7 +85,7 @@ export async function GET(
     const { data: document, error: documentError } = await admin
       .from("documents")
       .select(
-        "id, uploaded_by, storage_path, document_kind, project_id, received_fund_id, procurement_method_id, abyip_ppa_id, allocation_id"
+        "id, uploaded_by, storage_path, document_kind, project_id, received_fund_id, procurement_method_id, abyip_ppa_id, allocation_id, expense_audit_id, expense_id"
       )
       .eq("id", id)
       .maybeSingle();
@@ -104,12 +105,16 @@ export async function GET(
     const isProcurementDocument = Boolean(document.procurement_method_id);
     const isAbyipBudgetDocument = Boolean(document.abyip_ppa_id);
     const isAllocationDocument = Boolean(document.allocation_id);
+    const isCoaAuditDocument =
+      Boolean(document.expense_audit_id) ||
+      document.document_kind === COA_AUDIT_SUPPORT_KIND;
     const restricted =
       isProjectDecisionDocumentKind(document.document_kind) ||
       isReceivedFundDocument ||
       isProcurementDocument ||
       isAbyipBudgetDocument ||
-      isAllocationDocument;
+      isAllocationDocument ||
+      isCoaAuditDocument;
 
     if (restricted || document.uploaded_by !== user.id) {
       const { data: profile, error: profileError } = await admin
@@ -278,6 +283,47 @@ export async function GET(
               403,
             );
           }
+        }
+      } else if (isCoaAuditDocument) {
+        // Audit review documents follow the existing expense_audits read
+        // policy: approved COA and Admin users only.
+        const auditViewer = ["Admin", "COA"].includes(profile.role_type);
+
+        if (!auditViewer) {
+          return errorResponse(
+            "Forbidden. You may not view COA audit review documents.",
+            403,
+          );
+        }
+
+        if (!document.expense_audit_id || !document.expense_id) {
+          return errorResponse(
+            "Forbidden. The audit review link could not be verified.",
+            403,
+          );
+        }
+
+        const { data: review, error: reviewError } = await admin
+          .from("expense_audits")
+          .select("id, expense_id")
+          .eq("id", document.expense_audit_id)
+          .maybeSingle();
+
+        if (reviewError) {
+          console.error("Failed to load COA audit document review.", {
+            code: reviewError.code,
+          });
+          return errorResponse(
+            "Failed to verify document permissions.",
+            500,
+          );
+        }
+
+        if (!review || review.expense_id !== document.expense_id) {
+          return errorResponse(
+            "Forbidden. The audit review link could not be verified.",
+            403,
+          );
         }
       } else if (restricted) {
         // Meeting minutes and resolutions are restricted to the approved SK

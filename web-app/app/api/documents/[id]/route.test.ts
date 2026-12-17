@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   abyipPpaError: null as { code?: string } | null,
   allocation: null as Record<string, unknown> | null,
   allocationError: null as { code?: string } | null,
+  coaAuditReview: null as Record<string, unknown> | null,
+  coaAuditReviewError: null as { code?: string } | null,
   minutesLink: null as Record<string, unknown> | null,
   resolutionLink: null as Record<string, unknown> | null,
   linkError: null as { code?: string } | null,
@@ -76,6 +78,12 @@ vi.mock("@supabase/supabase-js", () => {
         return {
           data: mocks.allocation,
           error: mocks.allocationError,
+        };
+      }
+      if (table === "expense_audits") {
+        return {
+          data: mocks.coaAuditReview,
+          error: mocks.coaAuditReviewError,
         };
       }
       if (table === "project_decisions") {
@@ -206,6 +214,8 @@ beforeEach(() => {
   mocks.abyipPpaError = null;
   mocks.allocation = null;
   mocks.allocationError = null;
+  mocks.coaAuditReview = null;
+  mocks.coaAuditReviewError = null;
   mocks.minutesLink = null;
   mocks.resolutionLink = null;
   mocks.linkError = null;
@@ -597,6 +607,107 @@ describe("GET /api/documents/[id] budget and allocation evidence access", () => 
     };
 
     const { status } = await callDelete();
+    expect(status).toBe(403);
+    expect(mocks.removals).toHaveLength(0);
+  });
+});
+
+describe("GET /api/documents/[id] COA audit review document access", () => {
+  beforeEach(() => {
+    mocks.currentUser = { id: "coa-1" };
+    mocks.profile = {
+      role_type: "COA",
+      approval_status: "approved",
+      barangay: null,
+    };
+    mocks.document = {
+      id: DOCUMENT_ID,
+      uploaded_by: "coa-1",
+      storage_path: "coa-1/audit-note.pdf",
+      document_kind: "coa_audit_support",
+      project_id: null,
+      received_fund_id: null,
+      procurement_method_id: null,
+      abyip_ppa_id: null,
+      allocation_id: null,
+      expense_audit_id: "audit-1",
+      expense_id: "expense-1",
+    };
+    mocks.coaAuditReview = { id: "audit-1", expense_id: "expense-1" };
+  });
+
+  it("lets an approved COA reviewer open a linked audit review document", async () => {
+    const { status, location } = await callGet();
+
+    expect(status).toBe(307);
+    expect(location).toBe(mocks.signedUrl);
+    expect(mocks.signedUrlRequests).toEqual(["coa-1/audit-note.pdf"]);
+  });
+
+  it("lets an approved Admin open a linked audit review document", async () => {
+    mocks.profile = {
+      role_type: "Admin",
+      approval_status: "approved",
+      barangay: null,
+    };
+
+    const { status } = await callGet();
+
+    expect(status).toBe(307);
+  });
+
+  it.each([
+    ["SK_Chairperson", "approved", "Adia"],
+    ["SK_Treasurer", "approved", "Adia"],
+    ["SK_Federation", "approved", "Adia"],
+    ["COA", "pending", null],
+    ["Admin", "pending", null],
+    ["Vendor", "approved", "Adia"],
+  ])(
+    "rejects unauthorized or unapproved role %s (%s, %s)",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+
+      expect(status).toBe(403);
+      expect(mocks.signedUrlRequests).toHaveLength(0);
+    },
+  );
+
+  it("rejects a document tied to a missing or mismatched audit review", async () => {
+    mocks.coaAuditReview = null;
+    expect((await callGet()).status).toBe(403);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+
+    mocks.coaAuditReview = { id: "audit-1", expense_id: "expense-2" };
+    expect((await callGet()).status).toBe(403);
+
+    mocks.document = {
+      ...mocks.document,
+      expense_audit_id: null,
+      expense_id: null,
+    };
+    expect((await callGet()).status).toBe(403);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("returns 500 when the audit review lookup fails", async () => {
+    mocks.coaAuditReviewError = { code: "XX000" };
+
+    const { status } = await callGet();
+
+    expect(status).toBe(500);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("does not allow deleting a COA audit review document", async () => {
+    const { status } = await callDelete();
+
     expect(status).toBe(403);
     expect(mocks.removals).toHaveLength(0);
   });

@@ -55,6 +55,12 @@ export interface DisbursementItem {
 
 type StatusFilter = "all" | "Clean" | "Flagged" | "Pending Docs";
 
+interface AuditReviewDocument {
+  id: string;
+  file_name: string;
+  sha256: string;
+}
+
 const mapCompliance = (
   rawStatus?: string,
 ): DisbursementItem["compliance"] => {
@@ -76,7 +82,66 @@ export default function DisbursementsPage() {
     useState<DisbursementItem | null>(null);
   const [detailsExpense, setDetailsExpense] =
     useState<DisbursementItem | null>(null);
+  const [detailAuditDocuments, setDetailAuditDocuments] = useState<
+    AuditReviewDocument[]
+  >([]);
+  const [detailAuditDocumentsError, setDetailAuditDocumentsError] = useState<
+    string | null
+  >(null);
+  const [isLoadingDetailAuditDocuments, setIsLoadingDetailAuditDocuments] =
+    useState(false);
   const router = useRouter();
+
+  const detailsAuditId = detailsExpense?.audit?.id ?? null;
+
+  useEffect(() => {
+    if (!detailsAuditId) {
+      setDetailAuditDocuments([]);
+      setDetailAuditDocumentsError(null);
+      setIsLoadingDetailAuditDocuments(false);
+      return;
+    }
+
+    let active = true;
+    setIsLoadingDetailAuditDocuments(true);
+    setDetailAuditDocumentsError(null);
+
+    const loadDetailAuditDocuments = async () => {
+      try {
+        const response = await fetch(
+          `/api/audits?review_id=${encodeURIComponent(detailsAuditId)}`,
+        );
+        const body = (await response.json().catch(() => null)) as {
+          data?: { documents?: AuditReviewDocument[] };
+          error?: string;
+        } | null;
+
+        if (!active) return;
+        if (!response.ok) {
+          throw new Error(
+            body?.error || "Failed to load audit review documents.",
+          );
+        }
+        setDetailAuditDocuments(body?.data?.documents ?? []);
+      } catch (err) {
+        if (active) {
+          setDetailAuditDocuments([]);
+          setDetailAuditDocumentsError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load audit review documents.",
+          );
+        }
+      } finally {
+        if (active) setIsLoadingDetailAuditDocuments(false);
+      }
+    };
+
+    void loadDetailAuditDocuments();
+    return () => {
+      active = false;
+    };
+  }, [detailsAuditId]);
   const authAttemptedRef = useRef(false);
 
   useEffect(() => {
@@ -611,6 +676,42 @@ export default function DisbursementsPage() {
               label: "Findings",
               value: detailsExpense.audit?.findings || "No findings recorded",
             },
+            ...(detailsExpense.audit
+              ? [
+                  {
+                    label: "Audit review documents",
+                    value: isLoadingDetailAuditDocuments ? (
+                      <span className="inline-flex items-center gap-2 text-secondary-foreground">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Loading…
+                      </span>
+                    ) : detailAuditDocumentsError ? (
+                      <span className="text-danger">
+                        {detailAuditDocumentsError}
+                      </span>
+                    ) : detailAuditDocuments.length === 0 ? (
+                      <span className="text-secondary-foreground">
+                        No documents attached
+                      </span>
+                    ) : (
+                      <span className="flex flex-col items-end gap-1">
+                        {detailAuditDocuments.map((document) => (
+                          <a
+                            key={document.id}
+                            href={`/api/documents/${document.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 font-bold text-primary underline"
+                          >
+                            {document.file_name}
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                          </a>
+                        ))}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
             {
               label: "Blockchain",
               value: detailsExpense.txHash ? (

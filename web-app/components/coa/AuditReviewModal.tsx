@@ -79,6 +79,13 @@ export default function AuditReviewModal({
   const [findings, setFindings] = useState(latestAudit?.findings ?? "");
   const [documents, setDocuments] = useState<SupportingDocument[]>([]);
   const [isLoadingDocuments, setIsLoadingDocuments] = useState(true);
+  const [auditDocuments, setAuditDocuments] = useState<SupportingDocument[]>([]);
+  const [isLoadingAuditDocuments, setIsLoadingAuditDocuments] =
+    useState(Boolean(latestAudit));
+  const [auditDocumentError, setAuditDocumentError] = useState<string | null>(
+    null,
+  );
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,6 +131,46 @@ export default function AuditReviewModal({
     };
   }, [expenseId]);
 
+  useEffect(() => {
+    if (!latestAudit) return;
+    let active = true;
+
+    const loadAuditDocuments = async () => {
+      setIsLoadingAuditDocuments(true);
+      setAuditDocumentError(null);
+      try {
+        const response = await fetch(
+          `/api/audits?review_id=${encodeURIComponent(latestAudit.id)}`,
+        );
+        const body = (await response.json().catch(() => null)) as {
+          data?: { documents?: SupportingDocument[] };
+          error?: string;
+        } | null;
+
+        if (!active) return;
+        if (!response.ok) {
+          throw new Error(body?.error || "Failed to load audit review documents.");
+        }
+        setAuditDocuments(body?.data?.documents ?? []);
+      } catch (err) {
+        if (active) {
+          setAuditDocumentError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load audit review documents.",
+          );
+        }
+      } finally {
+        if (active) setIsLoadingAuditDocuments(false);
+      }
+    };
+
+    void loadAuditDocuments();
+    return () => {
+      active = false;
+    };
+  }, [latestAudit]);
+
   const findingsRequired = status !== "clean";
   const canSubmit =
     !isSaving && (!findingsRequired || findings.trim().length > 0);
@@ -136,15 +183,28 @@ export default function AuditReviewModal({
     setError(null);
 
     try {
-      const response = await fetch("/api/audits", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          expense_id: expenseId,
-          status,
-          findings,
-        }),
-      });
+      let response: Response;
+      if (selectedFiles.length > 0) {
+        const form = new FormData();
+        form.append("expense_id", expenseId);
+        form.append("status", status);
+        form.append("findings", findings);
+        for (const file of selectedFiles) form.append("files", file);
+        response = await fetch("/api/audits", {
+          method: "POST",
+          body: form,
+        });
+      } else {
+        response = await fetch("/api/audits", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            expense_id: expenseId,
+            status,
+            findings,
+          }),
+        });
+      }
       const body = (await response.json().catch(() => null)) as {
         data?: {
           id: string;
@@ -275,6 +335,10 @@ export default function AuditReviewModal({
               {documents.length} filed
             </span>
           </div>
+          <p className="mt-1 text-[10px] text-secondary-foreground">
+            Voucher receipts filed with the expense. COA audit review documents
+            are listed separately below.
+          </p>
 
           {isLoadingDocuments ? (
             <div className="mt-2 flex items-center gap-2 rounded-xl border border-border p-3 text-xs text-secondary-foreground">
@@ -317,6 +381,68 @@ export default function AuditReviewModal({
             </div>
           )}
         </div>
+
+        {latestAudit ? (
+          <div className="mt-5">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
+                Audit Review Documents
+              </p>
+              <span className="text-[10px] font-semibold text-secondary-foreground">
+                {auditDocuments.length} attached
+              </span>
+            </div>
+            <p className="mt-1 text-[10px] text-secondary-foreground">
+              Supporting documents attached to the latest audit review. These
+              are separate from the voucher receipts above.
+            </p>
+
+            {isLoadingAuditDocuments ? (
+              <div className="mt-2 flex items-center gap-2 rounded-xl border border-border p-3 text-xs text-secondary-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Loading audit review documents…
+              </div>
+            ) : auditDocumentError ? (
+              <p className="mt-2 rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs font-medium text-danger">
+                {auditDocumentError}
+              </p>
+            ) : auditDocuments.length === 0 ? (
+              <p className="mt-2 rounded-xl border border-dashed border-border p-3 text-xs text-secondary-foreground">
+                No supporting documents are attached to this audit review.
+              </p>
+            ) : (
+              <div className="mt-2 space-y-2">
+                {auditDocuments.map((document) => (
+                  <a
+                    key={document.id}
+                    href={`/api/documents/${document.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 transition hover:bg-secondary/40"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <FileText className="h-4 w-4 shrink-0 text-secondary-foreground" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-semibold text-primary-foreground">
+                          {document.file_name}
+                        </span>
+                        <span
+                          className="block font-mono text-[10px] text-secondary-foreground/70"
+                          title={document.sha256}
+                        >
+                          SHA-256 {document.sha256.slice(0, 12)}…
+                        </span>
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-primary">
+                      View
+                    </span>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <fieldset>
@@ -383,6 +509,43 @@ export default function AuditReviewModal({
               placeholder="Document the basis for this outcome, missing documents, or the corrective action needed."
               className="mt-2 w-full rounded-xl border border-border bg-white p-3 text-sm text-primary-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="audit-review-files"
+              className="block text-[10px] font-bold uppercase tracking-widest text-secondary-foreground"
+            >
+              Supporting documents (optional)
+            </label>
+            <input
+              id="audit-review-files"
+              type="file"
+              multiple
+              accept=".pdf,image/jpeg,image/png,image/webp"
+              onChange={(event) =>
+                setSelectedFiles(Array.from(event.target.files ?? []))
+              }
+              className="mt-2 block w-full rounded-xl border border-border bg-white p-2 text-xs text-primary-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-primary-foreground"
+            />
+            <p className="mt-1 text-[10px] text-secondary-foreground">
+              Up to 5 PDF, JPEG, PNG, or WebP files. Optional; saved with this
+              review and separate from voucher receipts. SK-Ledge records what
+              you attach and does not perform an audit or issue official COA
+              findings.
+            </p>
+            {selectedFiles.length > 0 ? (
+              <ul className="mt-2 space-y-1">
+                {selectedFiles.map((file) => (
+                  <li
+                    key={`${file.name}-${file.size}`}
+                    className="truncate text-[11px] font-semibold text-primary-foreground"
+                  >
+                    {file.name}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
 
           {latestAudit ? (
