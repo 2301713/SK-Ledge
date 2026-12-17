@@ -6,6 +6,7 @@ import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import { COA_AUDIT_SUPPORT_KIND } from "@/lib/auditEvidence";
 import { isProjectDecisionDocumentKind } from "@/lib/projectDecision";
 import { GENERATED_REPORT_DOCUMENT_KIND } from "@/lib/reportArchive";
+import { ANNUAL_BUDGET_SUPPORT_KIND } from "@/lib/annualBudgets";
 import { RECEIPT_BUCKET } from "@/lib/receipts";
 
 export const runtime = "nodejs";
@@ -86,7 +87,7 @@ export async function GET(
     const { data: document, error: documentError } = await admin
       .from("documents")
       .select(
-        "id, uploaded_by, storage_path, document_kind, project_id, received_fund_id, procurement_method_id, abyip_ppa_id, allocation_id, expense_audit_id, expense_id"
+        "id, uploaded_by, storage_path, document_kind, project_id, received_fund_id, procurement_method_id, abyip_ppa_id, allocation_id, expense_audit_id, annual_budget_id, expense_id"
       )
       .eq("id", id)
       .maybeSingle();
@@ -111,6 +112,9 @@ export async function GET(
       document.document_kind === COA_AUDIT_SUPPORT_KIND;
     const isReportArchiveDocument =
       document.document_kind === GENERATED_REPORT_DOCUMENT_KIND;
+    const isAnnualBudgetDocument =
+      Boolean(document.annual_budget_id) ||
+      document.document_kind === ANNUAL_BUDGET_SUPPORT_KIND;
     const restricted =
       isProjectDecisionDocumentKind(document.document_kind) ||
       isReceivedFundDocument ||
@@ -118,7 +122,8 @@ export async function GET(
       isAbyipBudgetDocument ||
       isAllocationDocument ||
       isCoaAuditDocument ||
-      isReportArchiveDocument;
+      isReportArchiveDocument ||
+      isAnnualBudgetDocument;
 
     if (restricted || document.uploaded_by !== user.id) {
       const { data: profile, error: profileError } = await admin
@@ -384,6 +389,63 @@ export async function GET(
           ) {
             return errorResponse(
               "Forbidden. You may not view archived reports from another barangay.",
+              403,
+            );
+          }
+        }
+      } else if (isAnnualBudgetDocument) {
+        // Annual Budget support is readable by approved oversight roles in
+        // any barangay and by approved SK officials in the budget barangay.
+        const globalViewer = ["Admin", "COA", "SK_Federation"].includes(
+          profile.role_type,
+        );
+
+        if (
+          !globalViewer &&
+          !["SK_Chairperson", "SK_Treasurer"].includes(profile.role_type)
+        ) {
+          return errorResponse(
+            "Forbidden. You may not view this Annual Budget document.",
+            403,
+          );
+        }
+
+        const { data: budget, error: budgetError } = await admin
+          .from("annual_budgets")
+          .select("id, barangay")
+          .eq("id", document.annual_budget_id)
+          .maybeSingle();
+
+        if (budgetError) {
+          console.error("Failed to load Annual Budget document owner.", {
+            code: budgetError.code,
+          });
+          return errorResponse(
+            "Failed to verify document permissions.",
+            500,
+          );
+        }
+
+        if (!budget) {
+          return errorResponse(
+            "Forbidden. The Annual Budget link could not be verified.",
+            403,
+          );
+        }
+
+        if (!globalViewer) {
+          const budgetBarangay = canonicalizeBarangay(budget.barangay ?? "");
+          const officialBarangay = canonicalizeBarangay(
+            profile.barangay ?? "",
+          );
+
+          if (
+            !budgetBarangay ||
+            !officialBarangay ||
+            budgetBarangay !== officialBarangay
+          ) {
+            return errorResponse(
+              "Forbidden. You may not view Annual Budget documents from another barangay.",
               403,
             );
           }

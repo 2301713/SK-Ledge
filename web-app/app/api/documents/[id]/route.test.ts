@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   coaAuditReviewError: null as { code?: string } | null,
   reportArchive: null as Record<string, unknown> | null,
   reportArchiveError: null as { code?: string } | null,
+  annualBudget: null as Record<string, unknown> | null,
+  annualBudgetError: null as { code?: string } | null,
   minutesLink: null as Record<string, unknown> | null,
   resolutionLink: null as Record<string, unknown> | null,
   linkError: null as { code?: string } | null,
@@ -92,6 +94,12 @@ vi.mock("@supabase/supabase-js", () => {
         return {
           data: mocks.reportArchive,
           error: mocks.reportArchiveError,
+        };
+      }
+      if (table === "annual_budgets") {
+        return {
+          data: mocks.annualBudget,
+          error: mocks.annualBudgetError,
         };
       }
       if (table === "project_decisions") {
@@ -226,6 +234,8 @@ beforeEach(() => {
   mocks.coaAuditReviewError = null;
   mocks.reportArchive = null;
   mocks.reportArchiveError = null;
+  mocks.annualBudget = null;
+  mocks.annualBudgetError = null;
   mocks.minutesLink = null;
   mocks.resolutionLink = null;
   mocks.linkError = null;
@@ -865,6 +875,108 @@ describe("GET /api/documents/[id] generated report archive access", () => {
   });
 
   it("does not allow deleting an archived generated report", async () => {
+    const { status } = await callDelete();
+
+    expect(status).toBe(403);
+    expect(mocks.removals).toHaveLength(0);
+  });
+});
+
+describe("GET /api/documents/[id] Annual Budget document access", () => {
+  beforeEach(() => {
+    mocks.currentUser = { id: "treasurer-1" };
+    mocks.profile = {
+      role_type: "SK_Treasurer",
+      approval_status: "approved",
+      barangay: "Adia",
+    };
+    mocks.document = {
+      id: DOCUMENT_ID,
+      uploaded_by: "treasurer-1",
+      storage_path: "treasurer-1/annual-budget.pdf",
+      document_kind: "annual_budget_support",
+      project_id: null,
+      received_fund_id: null,
+      procurement_method_id: null,
+      abyip_ppa_id: null,
+      allocation_id: null,
+      expense_audit_id: null,
+      annual_budget_id: "budget-1",
+    };
+    mocks.annualBudget = {
+      id: "budget-1",
+      barangay: "Adia, Agoncillo",
+    };
+  });
+
+  it("lets an approved same-barangay Treasurer open the supporting document", async () => {
+    const { status, location } = await callGet();
+
+    expect(status).toBe(307);
+    expect(location).toBe(mocks.signedUrl);
+    expect(mocks.signedUrlRequests).toEqual(["treasurer-1/annual-budget.pdf"]);
+  });
+
+  it.each([
+    ["SK_Chairperson", "approved", "Adia"],
+    ["COA", "approved", null],
+    ["Admin", "approved", null],
+    ["SK_Federation", "approved", null],
+  ])(
+    "allows approved oversight or same-barangay role %s",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+      expect(status).toBe(307);
+    },
+  );
+
+  it.each([
+    ["SK_Treasurer", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Chairperson", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Treasurer", "pending", "Adia, Agoncillo"],
+    ["Vendor", "approved", "Adia, Agoncillo"],
+    ["BMO", "approved", "Adia, Agoncillo"],
+  ])(
+    "rejects other-barangay, unapproved, or unauthorized role %s (%s, %s)",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+
+      expect(status).toBe(403);
+      expect(mocks.signedUrlRequests).toHaveLength(0);
+    },
+  );
+
+  it("rejects a budget file without its budget metadata link", async () => {
+    mocks.annualBudget = null;
+
+    const { status } = await callGet();
+
+    expect(status).toBe(403);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("returns 500 when the Annual Budget owner lookup fails", async () => {
+    mocks.annualBudgetError = { code: "XX000" };
+
+    const { status } = await callGet();
+
+    expect(status).toBe(500);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("does not allow deleting an Annual Budget supporting document", async () => {
     const { status } = await callDelete();
 
     expect(status).toBe(403);

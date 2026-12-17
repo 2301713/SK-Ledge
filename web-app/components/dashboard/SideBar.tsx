@@ -31,6 +31,7 @@ import {
   MapPin,
   BookOpen,
   PiggyBank,
+  Landmark,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -70,6 +71,12 @@ const ROLE_LINKS: Record<
       icon: ChartPie,
     },
     {
+      id: "id_39",
+      label: "Annual Budget",
+      href: "/sk_dashboard/annual-budget",
+      icon: Landmark,
+    },
+    {
       id: "id_5",
       label: "Reports",
       href: "/sk_dashboard/reports",
@@ -103,6 +110,12 @@ const ROLE_LINKS: Record<
       label: "ABYIP",
       href: "/sk_dashboard/abyip",
       icon: ChartPie,
+    },
+    {
+      id: "id_40",
+      label: "Annual Budget",
+      href: "/sk_dashboard/annual-budget",
+      icon: Landmark,
     },
     {
       id: "id_33",
@@ -226,7 +239,9 @@ const LINK_GROUP: Record<string, string> = {
   id_2: "Projects",
   id_4: "Projects",
   id_3: "Projects",
+  id_39: "Projects",
   id_10: "Finance",
+  id_40: "Finance",
   id_33: "Finance",
   id_37: "Finance",
   id_31: "Finance",
