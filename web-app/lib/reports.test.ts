@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LedgerRecord } from "./records";
+import { presetDateRange } from "./reportPeriods";
 import {
   buildFinancialSummaryReport,
   buildLiquidationReport,
@@ -239,6 +240,44 @@ describe("buildFinancialSummaryReport", () => {
 
     expect(report.receivedFundsCount).toBe(4);
     expect(report.totals.receivedFundsCentavos).toBe(1_600);
+  });
+
+  it("keeps preset period dates unchanged and filters inclusively", () => {
+    const range = presetDateRange("monthly", {
+      year: 2024,
+      month: 2,
+      quarter: 1,
+      half: 1,
+    });
+    const presetMeta: ReportMeta = {
+      ...meta,
+      periodStart: range.startDate,
+      periodEnd: range.endDate,
+    };
+    const records = [
+      expense("feb-start", 10_000, "2024-02-01T00:00:00+08:00"),
+      expense("feb-end", 20_000, "2024-02-29T23:59:59+08:00"),
+      expense("mar-start", 40_000, "2024-03-01T00:00:00+08:00"),
+      expense("jan-end", 80_000, "2024-01-31T23:59:59+08:00"),
+    ];
+    const receivedFunds = [
+      { received_date: "2024-01-31", amount_centavos: 1 },
+      { received_date: "2024-02-01", amount_centavos: 200 },
+      { received_date: "2024-02-29", amount_centavos: 300 },
+      { received_date: "2024-03-01", amount_centavos: 400 },
+    ];
+
+    const report = buildFinancialSummaryReport(
+      records,
+      presetMeta,
+      receivedFunds,
+    );
+
+    expect(report.meta.periodStart).toBe("2024-02-01");
+    expect(report.meta.periodEnd).toBe("2024-02-29");
+    expect(report.totals.expenseCentavos).toBe(30_000);
+    expect(report.totals.receivedFundsCentavos).toBe(500);
+    expect(report.receivedFundsCount).toBe(2);
   });
 
   it("keeps received funds out of liquidation reports and carries the truncation flag", () => {
