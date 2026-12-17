@@ -13,20 +13,6 @@ import { useToast } from "@/lib/useToast";
 import type { LedgerRecord } from "@/lib/records";
 import { loadReportReceivedFunds } from "@/lib/reportReceivedFunds";
 import {
-  HALF_YEAR_OPTIONS,
-  MONTH_OPTIONS,
-  QUARTER_OPTIONS,
-  REPORT_PERIOD_OPTIONS,
-  defaultCustomRange,
-  isValidCustomRange,
-  manilaCalendarToday,
-  presetDateRange,
-  resolveReportDateRange,
-  type ReportDateRange,
-  type ReportPeriodCalendar,
-  type ReportPeriodPreset,
-} from "@/lib/reportPeriods";
-import {
   buildReport,
   formatPercent,
   formatPesos,
@@ -103,19 +89,7 @@ const REPORT_TEMPLATES: ReportTemplate[] = [
 ];
 
 const inputClass =
-  "w-full rounded-xl border border-border bg-white py-3 pl-10 pr-3 text-sm font-bold text-primary-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-secondary/40 disabled:text-secondary-foreground";
-
-const selectClass =
-  "w-full rounded-xl border border-border bg-white px-3 py-3 text-sm font-bold text-primary-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
-
-function calendarFromDate(today: { year: number; month: number }): ReportPeriodCalendar {
-  return {
-    year: today.year,
-    month: today.month,
-    quarter: Math.floor((today.month - 1) / 3) + 1,
-    half: today.month <= 6 ? 1 : 2,
-  };
-}
+  "w-full rounded-xl border border-border bg-white py-3 pl-10 pr-3 text-sm font-bold text-primary-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 const RECEIPT_QUERY_CHUNK = 200;
 
@@ -187,17 +161,12 @@ export default function ReportsPage() {
   ]);
 
   // Step 2: Date Range
-  const [periodPreset, setPeriodPreset] =
-    useState<ReportPeriodPreset>("custom");
-  const [periodCalendar, setPeriodCalendar] = useState<ReportPeriodCalendar>(
-    () => calendarFromDate(manilaCalendarToday()),
-  );
-  const [customRange, setCustomRange] = useState<ReportDateRange>(() =>
-    defaultCustomRange(),
-  );
-  const [dateRange, setDateRange] = useState<ReportDateRange>(() =>
-    defaultCustomRange(),
-  );
+  const [dateRange, setDateRange] = useState({
+    startDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+      .toISOString()
+      .split("T")[0],
+    endDate: new Date().toISOString().split("T")[0],
+  });
 
   // Step 3: Filters
   const [filters, setFilters] = useState({
@@ -338,35 +307,15 @@ export default function ReportsPage() {
         return selectedReports.length > 0;
       case 2:
         return (
-          periodPreset !== "custom" ||
-          isValidCustomRange(dateRange.startDate, dateRange.endDate)
+          dateRange.startDate &&
+          dateRange.endDate &&
+          new Date(dateRange.startDate) <= new Date(dateRange.endDate)
         );
       case 3:
         return true; // Filters are optional
       default:
         return false;
     }
-  };
-
-  const selectPeriodPreset = (preset: ReportPeriodPreset) => {
-    setPeriodPreset(preset);
-    setDateRange(
-      resolveReportDateRange(preset, periodCalendar, customRange),
-    );
-  };
-
-  const updatePeriodCalendar = (patch: Partial<ReportPeriodCalendar>) => {
-    const next = { ...periodCalendar, ...patch };
-    setPeriodCalendar(next);
-    if (periodPreset !== "custom") {
-      setDateRange(presetDateRange(periodPreset, next));
-    }
-  };
-
-  const updateCustomRange = (patch: Partial<ReportDateRange>) => {
-    const next = { ...customRange, ...patch };
-    setCustomRange(next);
-    setDateRange(next);
   };
 
   const generateReports = async () => {
@@ -707,152 +656,7 @@ export default function ReportsPage() {
             <Card className="mx-auto max-w-md">
               <div className="space-y-6">
                 <div className="space-y-2">
-                  <label
-                    htmlFor="report-period-preset"
-                    className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
-                  >
-                    Reporting Period
-                  </label>
-                  <select
-                    id="report-period-preset"
-                    value={periodPreset}
-                    onChange={(event) =>
-                      selectPeriodPreset(
-                        event.target.value as ReportPeriodPreset,
-                      )
-                    }
-                    className={selectClass}
-                  >
-                    {REPORT_PERIOD_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-xs text-secondary-foreground">
-                    Presets only fill the start and end dates. They are not
-                    official templates or legal deadlines.
-                  </p>
-                </div>
-
-                {periodPreset !== "custom" && (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <label
-                        htmlFor="report-period-year"
-                        className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
-                      >
-                        Year
-                      </label>
-                      <input
-                        id="report-period-year"
-                        type="number"
-                        min={1000}
-                        max={9999}
-                        step={1}
-                        value={periodCalendar.year}
-                        onChange={(event) => {
-                          const year = Number(event.target.value);
-                          if (
-                            Number.isInteger(year) &&
-                            year >= 1000 &&
-                            year <= 9999
-                          ) {
-                            updatePeriodCalendar({ year });
-                          }
-                        }}
-                        className={selectClass}
-                      />
-                    </div>
-
-                    {periodPreset === "monthly" && (
-                      <div className="space-y-2">
-                        <label
-                          htmlFor="report-period-month"
-                          className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
-                        >
-                          Month
-                        </label>
-                        <select
-                          id="report-period-month"
-                          value={periodCalendar.month}
-                          onChange={(event) =>
-                            updatePeriodCalendar({
-                              month: Number(event.target.value),
-                            })
-                          }
-                          className={selectClass}
-                        >
-                          {MONTH_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    {periodPreset === "quarterly" && (
-                      <div className="space-y-2">
-                        <label
-                          htmlFor="report-period-quarter"
-                          className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
-                        >
-                          Quarter
-                        </label>
-                        <select
-                          id="report-period-quarter"
-                          value={periodCalendar.quarter}
-                          onChange={(event) =>
-                            updatePeriodCalendar({
-                              quarter: Number(event.target.value),
-                            })
-                          }
-                          className={selectClass}
-                        >
-                          {QUARTER_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    {periodPreset === "semi-annual" && (
-                      <div className="space-y-2">
-                        <label
-                          htmlFor="report-period-half"
-                          className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
-                        >
-                          Half-year
-                        </label>
-                        <select
-                          id="report-period-half"
-                          value={periodCalendar.half}
-                          onChange={(event) =>
-                            updatePeriodCalendar({
-                              half: Number(event.target.value),
-                            })
-                          }
-                          className={selectClass}
-                        >
-                          {HALF_YEAR_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="space-y-2">
-                  <label
-                    htmlFor="report-period-start"
-                    className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
-                  >
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
                     Start Date
                   </label>
                   <div className="relative">
@@ -860,12 +664,13 @@ export default function ReportsPage() {
                       <Calendar className="h-5 w-5 text-secondary-foreground" />
                     </div>
                     <input
-                      id="report-period-start"
                       type="date"
                       value={dateRange.startDate}
-                      disabled={periodPreset !== "custom"}
                       onChange={(e) =>
-                        updateCustomRange({ startDate: e.target.value })
+                        setDateRange((prev) => ({
+                          ...prev,
+                          startDate: e.target.value,
+                        }))
                       }
                       className={inputClass}
                     />
@@ -873,10 +678,7 @@ export default function ReportsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label
-                    htmlFor="report-period-end"
-                    className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
-                  >
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
                     End Date
                   </label>
                   <div className="relative">
@@ -884,36 +686,27 @@ export default function ReportsPage() {
                       <Calendar className="h-5 w-5 text-secondary-foreground" />
                     </div>
                     <input
-                      id="report-period-end"
                       type="date"
                       value={dateRange.endDate}
-                      disabled={periodPreset !== "custom"}
                       onChange={(e) =>
-                        updateCustomRange({ endDate: e.target.value })
+                        setDateRange((prev) => ({
+                          ...prev,
+                          endDate: e.target.value,
+                        }))
                       }
                       className={inputClass}
                     />
                   </div>
                 </div>
 
-                {periodPreset !== "custom" && (
-                  <p className="text-xs text-secondary-foreground">
-                    Preset dates are read-only. Choose Custom dates to edit
-                    them.
-                  </p>
+                {new Date(dateRange.startDate) > new Date(dateRange.endDate) && (
+                  <div className="flex items-center gap-2 rounded-xl border border-danger/30 bg-danger/10 p-3">
+                    <AlertCircle className="h-5 w-5 text-danger" />
+                    <p className="text-sm font-medium text-danger">
+                      Start date cannot be after end date
+                    </p>
+                  </div>
                 )}
-
-                {periodPreset === "custom" &&
-                  dateRange.startDate &&
-                  dateRange.endDate &&
-                  dateRange.startDate > dateRange.endDate && (
-                    <div className="flex items-center gap-2 rounded-xl border border-danger/30 bg-danger/10 p-3">
-                      <AlertCircle className="h-5 w-5 text-danger" />
-                      <p className="text-sm font-medium text-danger">
-                        Start date cannot be after end date
-                      </p>
-                    </div>
-                  )}
               </div>
             </Card>
           </div>
@@ -1170,33 +963,6 @@ export default function ReportsPage() {
           </div>
         )}
 
-        {/* NAVIGATION BUTTONS */}
-        <div className="flex items-center justify-between border-t border-border pt-6">
-          <button
-            onClick={prevStep}
-            disabled={currentStep === 1}
-            className="font-medium text-secondary-foreground transition-colors hover:text-primary-foreground disabled:text-secondary-foreground/40"
-          >
-            Previous
-          </button>
-
-          <div className="text-sm text-secondary-foreground">
-            Step {currentStep} of 3
-          </div>
-
-          {currentStep < 3 ? (
-            <button
-              onClick={nextStep}
-              disabled={!validateCurrentStep()}
-              className="rounded-xl bg-primary px-6 py-2 font-medium text-white transition-colors hover:bg-primary/90 disabled:bg-secondary-foreground/30"
-            >
-              Next
-            </button>
-          ) : (
-            <div />
-          )}
-        </div>
-
         {/* ARCHIVED REPORTS */}
         <Card>
           <CardHeader
@@ -1333,6 +1099,33 @@ export default function ReportsPage() {
             )}
           </div>
         </Card>
+
+        {/* NAVIGATION BUTTONS */}
+        <div className="flex items-center justify-between border-t border-border pt-6">
+          <button
+            onClick={prevStep}
+            disabled={currentStep === 1}
+            className="font-medium text-secondary-foreground transition-colors hover:text-primary-foreground disabled:text-secondary-foreground/40"
+          >
+            Previous
+          </button>
+
+          <div className="text-sm text-secondary-foreground">
+            Step {currentStep} of 3
+          </div>
+
+          {currentStep < 3 ? (
+            <button
+              onClick={nextStep}
+              disabled={!validateCurrentStep()}
+              className="rounded-xl bg-primary px-6 py-2 font-medium text-white transition-colors hover:bg-primary/90 disabled:bg-secondary-foreground/30"
+            >
+              Next
+            </button>
+          ) : (
+            <div />
+          )}
+        </div>
       </main>
     </div>
   );
