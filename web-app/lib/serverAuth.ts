@@ -13,6 +13,11 @@ import {
   RECEIVED_FUND_BARANGAY_ROLES,
   RECEIVED_FUND_VIEW_ROLES,
 } from "@/lib/receivedFunds";
+import {
+  BUDGET_EVIDENCE_BARANGAY_ROLES,
+  BUDGET_EVIDENCE_UPLOAD_ROLES,
+  BUDGET_EVIDENCE_VIEW_ROLES,
+} from "@/lib/budgetEvidence";
 
 export interface ChairpersonProfile {
   id: string;
@@ -493,6 +498,171 @@ export async function requireApprovedProcurementViewer(): Promise<
     return {
       error: errorResponse(
         "Your profile must have a valid canonical barangay before viewing procurement-method records.",
+        403,
+      ),
+    };
+  }
+
+  return { user, profile, admin, barangay };
+}
+
+async function loadApprovedProfileForBudgetEvidence(): Promise<
+  | { error: NextResponse }
+  | {
+      user: { id: string };
+      profile: ChairpersonProfile;
+      admin: SupabaseClient;
+    }
+> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
+    console.error("Budget evidence API is missing required Supabase configuration.");
+    return { error: errorResponse("Server configuration error.", 500) };
+  }
+
+  const cookieStore = await cookies();
+  const supabaseAuth = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll: () => cookieStore.getAll(),
+      setAll: (cookiesToSet) => {
+        cookiesToSet.forEach(({ name, value, options }) =>
+          cookieStore.set(name, value, options),
+        );
+      },
+    },
+  });
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabaseAuth.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      error: errorResponse(
+        "Unauthenticated. Valid session cookie required.",
+        401,
+      ),
+    };
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("id, role_type, approval_status, barangay, full_name, username")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    console.error("Failed to load budget evidence API profile.", {
+      code: profileError.code,
+    });
+    return { error: errorResponse("Failed to verify your permissions.", 500) };
+  }
+
+  if (!profile || profile.approval_status !== "approved") {
+    return {
+      error: errorResponse(
+        "Forbidden. An approved profile is required to manage budget or allocation evidence.",
+        403,
+      ),
+    };
+  }
+
+  return {
+    user: { id: user.id },
+    profile: profile as ChairpersonProfile,
+    admin,
+  };
+}
+
+/**
+ * Server-side guard for budget/allocation evidence uploads. The caller must be
+ * an approved SK official with a valid canonical barangay. The route checks
+ * that the role matches the parent record type.
+ */
+export async function requireApprovedBudgetEvidenceUploader(): Promise<
+  { error: NextResponse } | ApprovedChairperson
+> {
+  const context = await loadApprovedProfileForBudgetEvidence();
+  if ("error" in context) return context;
+
+  const { user, profile, admin } = context;
+
+  if (
+    profile.role_type !== BUDGET_EVIDENCE_UPLOAD_ROLES.abyip &&
+    profile.role_type !== BUDGET_EVIDENCE_UPLOAD_ROLES.allocation
+  ) {
+    return {
+      error: errorResponse(
+        "Forbidden. Only an approved SK Chairperson may attach ABYIP budget evidence, and only an approved SK Treasurer may attach allocation evidence.",
+        403,
+      ),
+    };
+  }
+
+  const barangay = canonicalizeBarangay(profile.barangay ?? "");
+  if (!barangay) {
+    return {
+      error: errorResponse(
+        "Your profile must have a valid canonical barangay before attaching evidence.",
+        403,
+      ),
+    };
+  }
+
+  return { user, profile, admin, barangay };
+}
+
+/**
+ * Server-side guard for budget/allocation evidence reads. Approved SK
+ * officials can read their own barangay; approved oversight roles can read
+ * any barangay.
+ */
+export async function requireApprovedBudgetEvidenceViewer(): Promise<
+  { error: NextResponse } | ReceivedFundViewer
+> {
+  const context = await loadApprovedProfileForBudgetEvidence();
+  if ("error" in context) return context;
+
+  const { user, profile, admin } = context;
+
+  if (
+    !(BUDGET_EVIDENCE_VIEW_ROLES as readonly string[]).includes(
+      profile.role_type ?? "",
+    )
+  ) {
+    return {
+      error: errorResponse(
+        "Forbidden. You may not view budget or allocation evidence.",
+        403,
+      ),
+    };
+  }
+
+  const roleNeedsBarangay = (
+    BUDGET_EVIDENCE_BARANGAY_ROLES as readonly string[]
+  ).includes(profile.role_type ?? "");
+
+  if (!roleNeedsBarangay) {
+    return { user, profile, admin, barangay: null };
+  }
+
+  const barangay = canonicalizeBarangay(profile.barangay ?? "");
+  if (!barangay) {
+    return {
+      error: errorResponse(
+        "Your profile must have a valid canonical barangay before viewing budget or allocation evidence.",
         403,
       ),
     };

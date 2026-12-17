@@ -23,8 +23,10 @@ import {
 } from "lucide-react";
 import { CONTRACT_ADDRESS, SK_LEDGE_ABI } from "@/lib/contractConfig";
 import AllocateFundsForm from "@/components/AllocateFundsForm";
+import BudgetEvidenceModal from "@/components/projects/BudgetEvidenceModal";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import { useRecordsSync } from "@/lib/useRecordsSync";
+import type { LedgerRecord } from "@/lib/records";
 
 const formatPeso = (amount: number) =>
   `₱${amount.toLocaleString("en-PH", {
@@ -43,10 +45,59 @@ const formatDate = (value?: string | null) => {
   });
 };
 
+interface AllocationEvidenceTarget {
+  id: string;
+  purpose: string;
+  created_at: string | null;
+  identity: {
+    contract_address: string;
+    blockchain_tx_hash: string;
+    blockchain_record_id: number;
+  };
+}
+
+const getEvidenceTarget = (
+  record: LedgerRecord,
+): AllocationEvidenceTarget | null => {
+  const recordId = Number(record.blockchain_record_id);
+  const contractAddress =
+    typeof record.contract_address === "string"
+      ? record.contract_address
+      : "";
+  const txHash =
+    typeof record.blockchain_tx_hash === "string"
+      ? record.blockchain_tx_hash
+      : "";
+
+  if (
+    typeof record.id !== "string" ||
+    !record.id ||
+    !contractAddress ||
+    !/^0x[0-9a-fA-F]{64}$/.test(txHash) ||
+    !Number.isSafeInteger(recordId) ||
+    recordId <= 0
+  ) {
+    return null;
+  }
+
+  return {
+    id: record.id,
+    purpose: record.purpose || "Untitled allocation",
+    created_at: record.created_at ?? null,
+    identity: {
+      contract_address: contractAddress,
+      blockchain_tx_hash: txHash,
+      blockchain_record_id: recordId,
+    },
+  };
+};
+
 export default function AllocationsPage() {
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [evidenceTarget, setEvidenceTarget] =
+    useState<AllocationEvidenceTarget | null>(null);
 
   useEffect(() => {
     const fetchUserProfile = async () => {
@@ -260,6 +311,7 @@ export default function AllocationsPage() {
                     <th className="px-5 py-3.5">Program / Purpose</th>
                     <th className="px-5 py-3.5">Amount</th>
                     <th className="px-5 py-3.5">Ledger</th>
+                    <th className="px-5 py-3.5">Evidence</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -299,6 +351,23 @@ export default function AllocationsPage() {
                           </span>
                         )}
                       </td>
+                      <td className="whitespace-nowrap px-5 py-4">
+                        {getEvidenceTarget(record) ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEvidenceTarget(getEvidenceTarget(record))
+                            }
+                            className="rounded-xl border border-border bg-white px-3 py-2 text-xs font-bold text-primary-foreground transition hover:bg-secondary"
+                          >
+                            Evidence
+                          </button>
+                        ) : (
+                          <span className="text-xs text-secondary-foreground">
+                            No ledger identity
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -307,6 +376,20 @@ export default function AllocationsPage() {
           )}
         </Card>
       </main>
+
+      {evidenceTarget && currentUser && (
+        <BudgetEvidenceModal
+          key={evidenceTarget.id}
+          parentType="allocation"
+          parentId={evidenceTarget.id}
+          parentLabel={evidenceTarget.purpose}
+          parentMeta={`${formatDate(evidenceTarget.created_at)} · Transaction ${evidenceTarget.identity.blockchain_tx_hash.slice(0, 12)}...`}
+          allocationIdentity={evidenceTarget.identity}
+          roleType={currentUser.role_type}
+          approvalStatus={currentUser.approval_status}
+          onClose={() => setEvidenceTarget(null)}
+        />
+      )}
     </div>
   );
 }

@@ -84,7 +84,7 @@ export async function GET(
     const { data: document, error: documentError } = await admin
       .from("documents")
       .select(
-        "id, uploaded_by, storage_path, document_kind, project_id, received_fund_id, procurement_method_id"
+        "id, uploaded_by, storage_path, document_kind, project_id, received_fund_id, procurement_method_id, abyip_ppa_id, allocation_id"
       )
       .eq("id", id)
       .maybeSingle();
@@ -102,10 +102,14 @@ export async function GET(
 
     const isReceivedFundDocument = Boolean(document.received_fund_id);
     const isProcurementDocument = Boolean(document.procurement_method_id);
+    const isAbyipBudgetDocument = Boolean(document.abyip_ppa_id);
+    const isAllocationDocument = Boolean(document.allocation_id);
     const restricted =
       isProjectDecisionDocumentKind(document.document_kind) ||
       isReceivedFundDocument ||
-      isProcurementDocument;
+      isProcurementDocument ||
+      isAbyipBudgetDocument ||
+      isAllocationDocument;
 
     if (restricted || document.uploaded_by !== user.id) {
       const { data: profile, error: profileError } = await admin
@@ -221,6 +225,56 @@ export async function GET(
           ) {
             return errorResponse(
               "Forbidden. You may not view procurement documents from another barangay.",
+              403,
+            );
+          }
+        }
+      } else if (isAbyipBudgetDocument || isAllocationDocument) {
+        const globalViewer = ["Admin", "COA", "SK_Federation"].includes(
+          profile.role_type,
+        );
+
+        if (!globalViewer && !["SK_Chairperson", "SK_Treasurer"].includes(profile.role_type)) {
+          return errorResponse(
+            "Forbidden. You may not view this budget or allocation evidence.",
+            403,
+          );
+        }
+
+        if (!globalViewer) {
+          const parentTable = isAbyipBudgetDocument
+            ? "abyip_ppas"
+            : "allocations";
+          const parentId = isAbyipBudgetDocument
+            ? document.abyip_ppa_id
+            : document.allocation_id;
+
+          const { data: parentRow, error: parentError } = await admin
+            .from(parentTable)
+            .select("id, barangay")
+            .eq("id", parentId)
+            .maybeSingle();
+
+          if (parentError) {
+            console.error("Failed to load budget evidence parent.", {
+              code: parentError.code,
+            });
+            return errorResponse(
+              "Failed to verify document permissions.",
+              500,
+            );
+          }
+
+          const parentBarangay = canonicalizeBarangay(
+            parentRow?.barangay ?? "",
+          );
+          const officialBarangay = canonicalizeBarangay(
+            profile.barangay ?? "",
+          );
+
+          if (!parentRow || !parentBarangay || parentBarangay !== officialBarangay) {
+            return errorResponse(
+              "Forbidden. You may not view budget or allocation evidence from another barangay.",
               403,
             );
           }

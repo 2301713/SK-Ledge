@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabase";
 import { UserAccount } from "@/lib/useAuthStore";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import Select from "@/components/ui/Select";
+import BudgetEvidenceModal from "@/components/projects/BudgetEvidenceModal";
 import {
   planTotal,
   type AbyipPpa,
@@ -105,6 +106,7 @@ export default function PlansPage() {
   const [cbydpError, setCbydpError] = useState<string | null>(null);
   const [abyipError, setAbyipError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"cbydp" | "abyip" | null>(null);
+  const [evidencePpa, setEvidencePpa] = useState<AbyipPpa | null>(null);
 
   const objectiveById = useMemo(
     () => new Map(objectives.map((objective) => [objective.id, objective])),
@@ -356,6 +358,7 @@ export default function PlansPage() {
                         performance_indicator: event.target.value,
                       })
                     }
+                    placeholder="How progress will be measured (optional)"
                     className={inputClass}
                   />
                 </label>
@@ -376,6 +379,7 @@ export default function PlansPage() {
                         target_start_year: event.target.value,
                       })
                     }
+                    placeholder="e.g. 2026"
                     className={inputClass}
                   />
                 </label>
@@ -396,6 +400,7 @@ export default function PlansPage() {
                         target_end_year: event.target.value,
                       })
                     }
+                    placeholder="e.g. 2028"
                     className={inputClass}
                   />
                 </label>
@@ -415,6 +420,7 @@ export default function PlansPage() {
                         ps_budget: event.target.value,
                       })
                     }
+                    placeholder="0.00"
                     className={inputClass}
                   />
                 </label>
@@ -434,6 +440,7 @@ export default function PlansPage() {
                         mooe_budget: event.target.value,
                       })
                     }
+                    placeholder="0.00"
                     className={inputClass}
                   />
                 </label>
@@ -453,6 +460,7 @@ export default function PlansPage() {
                         co_budget: event.target.value,
                       })
                     }
+                    placeholder="0.00"
                     className={inputClass}
                   />
                 </label>
@@ -549,6 +557,7 @@ export default function PlansPage() {
                         budget_year: event.target.value,
                       })
                     }
+                    placeholder="e.g. 2026"
                     className={inputClass}
                   />
                 </label>
@@ -584,6 +593,7 @@ export default function PlansPage() {
                         description: event.target.value,
                       })
                     }
+                    placeholder="Short description of the PPA (optional)"
                     className={inputClass}
                   />
                 </label>
@@ -602,6 +612,7 @@ export default function PlansPage() {
                         expected_result: event.target.value,
                       })
                     }
+                    placeholder="Expected result of the PPA (optional)"
                     className={inputClass}
                   />
                 </label>
@@ -620,6 +631,7 @@ export default function PlansPage() {
                         performance_indicator: event.target.value,
                       })
                     }
+                    placeholder="How progress will be measured (optional)"
                     className={inputClass}
                   />
                 </label>
@@ -658,6 +670,7 @@ export default function PlansPage() {
                         ps_budget: event.target.value,
                       })
                     }
+                    placeholder="0.00"
                     className={inputClass}
                   />
                 </label>
@@ -677,6 +690,7 @@ export default function PlansPage() {
                         mooe_budget: event.target.value,
                       })
                     }
+                    placeholder="0.00"
                     className={inputClass}
                   />
                 </label>
@@ -696,6 +710,7 @@ export default function PlansPage() {
                         co_budget: event.target.value,
                       })
                     }
+                    placeholder="0.00"
                     className={inputClass}
                   />
                 </label>
@@ -714,6 +729,7 @@ export default function PlansPage() {
                         responsible_office: event.target.value,
                       })
                     }
+                    placeholder="e.g. SK Council"
                     className={inputClass}
                   />
                 </label>
@@ -895,6 +911,15 @@ export default function PlansPage() {
                           </span>
                         </p>
                       )}
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setEvidencePpa(ppa)}
+                          className="rounded-xl border border-border bg-white px-3 py-2 text-[11px] font-bold text-primary-foreground transition hover:bg-secondary"
+                        >
+                          Budget Evidence
+                        </button>
+                      </div>
                     </article>
                   );
                 })}
@@ -910,6 +935,19 @@ export default function PlansPage() {
           project implementation.
         </p>
       </main>
+
+      {evidencePpa && (
+        <BudgetEvidenceModal
+          key={evidencePpa.id}
+          parentType="abyip"
+          parentId={evidencePpa.id}
+          parentLabel={`${evidencePpa.reference_code} — ${evidencePpa.title}`}
+          parentMeta={`Budget Year ${evidencePpa.budget_year} · Total budget ${formatCurrency(evidencePpa.total_budget)}`}
+          roleType={currentUser.role_type}
+          approvalStatus={currentUser.approval_status}
+          onClose={() => setEvidencePpa(null)}
+        />
+      )}
     </div>
   );
 }

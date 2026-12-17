@@ -16,6 +16,10 @@ const mocks = vi.hoisted(() => ({
   receivedFundError: null as { code?: string } | null,
   procurementMethod: null as Record<string, unknown> | null,
   procurementMethodError: null as { code?: string } | null,
+  abyipPpa: null as Record<string, unknown> | null,
+  abyipPpaError: null as { code?: string } | null,
+  allocation: null as Record<string, unknown> | null,
+  allocationError: null as { code?: string } | null,
   minutesLink: null as Record<string, unknown> | null,
   resolutionLink: null as Record<string, unknown> | null,
   linkError: null as { code?: string } | null,
@@ -60,6 +64,18 @@ vi.mock("@supabase/supabase-js", () => {
         return {
           data: mocks.procurementMethod,
           error: mocks.procurementMethodError,
+        };
+      }
+      if (table === "abyip_ppas") {
+        return {
+          data: mocks.abyipPpa,
+          error: mocks.abyipPpaError,
+        };
+      }
+      if (table === "allocations") {
+        return {
+          data: mocks.allocation,
+          error: mocks.allocationError,
         };
       }
       if (table === "project_decisions") {
@@ -186,6 +202,10 @@ beforeEach(() => {
   mocks.receivedFundError = null;
   mocks.procurementMethod = null;
   mocks.procurementMethodError = null;
+  mocks.abyipPpa = null;
+  mocks.abyipPpaError = null;
+  mocks.allocation = null;
+  mocks.allocationError = null;
   mocks.minutesLink = null;
   mocks.resolutionLink = null;
   mocks.linkError = null;
@@ -424,6 +444,159 @@ describe("GET /api/documents/[id] procurement document access", () => {
   it("does not allow deleting a procurement supporting document", async () => {
     const { status } = await callDelete();
 
+    expect(status).toBe(403);
+    expect(mocks.removals).toHaveLength(0);
+  });
+});
+
+describe("GET /api/documents/[id] budget and allocation evidence access", () => {
+  it("lets the approved Chairperson of the ABYIP barangay open budget evidence", async () => {
+    mocks.currentUser = { id: "chair-1" };
+    mocks.profile = {
+      role_type: "SK_Chairperson",
+      approval_status: "approved",
+      barangay: "Adia, Agoncillo",
+    };
+    mocks.document = {
+      id: DOCUMENT_ID,
+      uploaded_by: "chair-1",
+      storage_path: "chair-1/abyip.pdf",
+      document_kind: "abyip_budget_support",
+      project_id: null,
+      abyip_ppa_id: "ppa-1",
+      allocation_id: null,
+    };
+    mocks.abyipPpa = { id: "ppa-1", barangay: "Adia, Agoncillo" };
+
+    const { status, location } = await callGet();
+
+    expect(status).toBe(307);
+    expect(location).toBe(mocks.signedUrl);
+    expect(mocks.signedUrlRequests).toEqual(["chair-1/abyip.pdf"]);
+  });
+
+  it("lets the approved Treasurer of the allocation barangay open allocation evidence", async () => {
+    mocks.currentUser = { id: "treasurer-1" };
+    mocks.profile = {
+      role_type: "SK_Treasurer",
+      approval_status: "approved",
+      barangay: "Adia",
+    };
+    mocks.document = {
+      id: DOCUMENT_ID,
+      uploaded_by: "treasurer-1",
+      storage_path: "treasurer-1/allocation.pdf",
+      document_kind: "allocation_support",
+      project_id: null,
+      abyip_ppa_id: null,
+      allocation_id: "allocation-1",
+    };
+    mocks.allocation = { id: "allocation-1", barangay: "Adia, Agoncillo" };
+
+    const { status, location } = await callGet();
+
+    expect(status).toBe(307);
+    expect(location).toBe(mocks.signedUrl);
+    expect(mocks.signedUrlRequests).toEqual(["treasurer-1/allocation.pdf"]);
+  });
+
+  it.each([
+    ["COA", "approved", null],
+    ["Admin", "approved", null],
+    ["SK_Federation", "approved", null],
+    ["SK_Treasurer", "approved", "Adia"],
+  ])(
+    "allows approved oversight or same-barangay role %s for ABYIP evidence",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+      mocks.document = {
+        id: DOCUMENT_ID,
+        uploaded_by: "chair-1",
+        storage_path: "chair-1/abyip.pdf",
+        document_kind: "abyip_budget_support",
+        project_id: null,
+        abyip_ppa_id: "ppa-1",
+        allocation_id: null,
+      };
+      mocks.abyipPpa = { id: "ppa-1", barangay: "Adia, Agoncillo" };
+
+      const { status } = await callGet();
+      expect(status).toBe(307);
+    },
+  );
+
+  it.each([
+    ["SK_Chairperson", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Treasurer", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Chairperson", "pending", "Adia"],
+    ["Vendor", "approved", "Adia"],
+    ["BMO", "approved", "Adia"],
+  ])(
+    "rejects other-barangay, unapproved, or unauthorized role %s (%s, %s) for evidence",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+      mocks.document = {
+        id: DOCUMENT_ID,
+        uploaded_by: "chair-1",
+        storage_path: "chair-1/abyip.pdf",
+        document_kind: "abyip_budget_support",
+        project_id: null,
+        abyip_ppa_id: "ppa-1",
+        allocation_id: null,
+      };
+      mocks.abyipPpa = { id: "ppa-1", barangay: "Adia, Agoncillo" };
+
+      const { status } = await callGet();
+      expect(status).toBe(403);
+      expect(mocks.signedUrlRequests).toHaveLength(0);
+    },
+  );
+
+  it("rejects evidence when its parent record is missing or belongs to another barangay", async () => {
+    mocks.currentUser = { id: "treasurer-1" };
+    mocks.profile = {
+      role_type: "SK_Treasurer",
+      approval_status: "approved",
+      barangay: "Adia",
+    };
+    mocks.document = {
+      id: DOCUMENT_ID,
+      uploaded_by: "treasurer-1",
+      storage_path: "treasurer-1/allocation.pdf",
+      document_kind: "allocation_support",
+      project_id: null,
+      abyip_ppa_id: null,
+      allocation_id: "allocation-1",
+    };
+    mocks.allocation = null;
+    expect((await callGet()).status).toBe(403);
+
+    mocks.allocation = { id: "allocation-1", barangay: "Adia, Agoncillo" };
+    mocks.allocationError = { code: "XX000" };
+    expect((await callGet()).status).toBe(500);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("does not allow deleting a budget or allocation evidence document", async () => {
+    mocks.document = {
+      id: DOCUMENT_ID,
+      uploaded_by: "chair-1",
+      storage_path: "chair-1/abyip.pdf",
+      document_kind: "abyip_budget_support",
+      project_id: null,
+      abyip_ppa_id: "ppa-1",
+      allocation_id: null,
+    };
+
+    const { status } = await callDelete();
     expect(status).toBe(403);
     expect(mocks.removals).toHaveLength(0);
   });
