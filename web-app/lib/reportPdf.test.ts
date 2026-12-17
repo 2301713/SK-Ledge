@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildReportPdf } from "./reportPdf";
+import type { LedgerRecord } from "./records";
+import { buildFinancialSummaryReport } from "./reports";
 import type {
   FinancialSummaryReport,
   LiquidationReport,
@@ -50,9 +52,12 @@ function summary(): FinancialSummaryReport {
       awardCentavos: 100_000,
       remainingCentavos: 750_000,
       utilization: 0.25,
+      receivedFundsCentavos: 425_050,
     },
     categories: [{ label: "Supplies", amountCentavos: 250_000, share: 1 }],
+    receivedFundsCount: 2,
     truncated: true,
+    receivedFundsTruncated: false,
   };
 }
 
@@ -72,5 +77,38 @@ describe("buildReportPdf", () => {
     const doc = buildReportPdf(summary());
     expect(doc.getNumberOfPages()).toBeGreaterThanOrEqual(1);
     expect(doc.output("arraybuffer").byteLength).toBeGreaterThan(1000);
+  });
+
+  const pdfText = (report: Parameters<typeof buildReportPdf>[0]): string =>
+    Buffer.from(buildReportPdf(report).output("arraybuffer")).toString(
+      "latin1",
+    );
+
+  it("renders the recorded funds received total separately from other metrics", () => {
+    const pdf = pdfText(summary());
+    expect(pdf).toContain("Recorded Funds Received");
+    expect(pdf).toContain("4250.50");
+    expect(pdf).toContain("7500.00");
+  });
+
+  it("renders the same received-funds total that the report data holds", () => {
+    const records: LedgerRecord[] = [
+      {
+        record_type: "allocation",
+        amount: 1_000_000,
+        created_at: "2026-02-01T02:00:00.000Z",
+      },
+    ];
+    const report = buildFinancialSummaryReport(records, meta, [
+      { received_date: "2026-01-01", amount_centavos: 123_456 },
+      { received_date: "2026-03-31", amount_centavos: 100_000 },
+      { received_date: "2026-04-01", amount_centavos: 999_999 },
+    ]);
+
+    const pdf = pdfText(report);
+    expect(report.totals.receivedFundsCentavos).toBe(223_456);
+    expect(pdf).toContain("Recorded Funds Received");
+    expect(pdf).toContain("2234.56");
+    expect(pdf).not.toContain("12234.55");
   });
 });

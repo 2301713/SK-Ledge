@@ -255,6 +255,8 @@ vi.mock("next/headers", () => ({
 }));
 
 import { GET, POST } from "@/app/api/report-archives/route";
+import { buildReportPdf } from "@/lib/reportPdf";
+import { buildFinancialSummaryReport, type ReportMeta } from "@/lib/reports";
 
 function pdfFile(
   contents: BlobPart[] = ["%PDF-1.4 synthetic generated report"],
@@ -605,6 +607,66 @@ describe("POST /api/report-archives saving", () => {
       p_report_kind: "financial-summary",
       p_include_receipts: false,
     });
+  });
+
+  it("archives the exact PDF built from a financial summary with received funds", async () => {
+    const meta: ReportMeta = {
+      barangay: "Adia",
+      periodStart: "2026-01-01",
+      periodEnd: "2026-01-31",
+      generatedBy: "Treasurer",
+      generatedAt: "2026-02-01T00:00:00.000Z",
+      includeReceipts: false,
+    };
+    const report = buildFinancialSummaryReport(
+      [
+        {
+          record_type: "allocation",
+          amount: 1_000_000,
+          created_at: "2026-01-10T02:00:00.000Z",
+        },
+        {
+          record_type: "expense",
+          amount: 250_000,
+          created_at: "2026-01-15T02:00:00.000Z",
+          category: "Supplies",
+        },
+      ],
+      meta,
+      [
+        { received_date: "2026-01-05", amount_centavos: 600_000 },
+        { received_date: "2026-01-20", amount_centavos: 50_000 },
+        { received_date: "2026-02-01", amount_centavos: 999_999 },
+      ],
+    );
+    expect(report.totals.receivedFundsCentavos).toBe(650_000);
+
+    const pdfBytes = Buffer.from(
+      buildReportPdf(report).output("arraybuffer"),
+    );
+    const expectedHash = createHash("sha256").update(pdfBytes).digest("hex");
+    const file = new File([pdfBytes], "financial-summary_adia_2026-01-01_2026-01-31.pdf", {
+      type: "application/pdf",
+    });
+
+    const { status, body } = await post(
+      archiveForm(
+        {
+          report_kind: "financial-summary",
+          period_start: "2026-01-01",
+          period_end: "2026-01-31",
+          include_receipts: "false",
+        },
+        [file],
+      ),
+    );
+
+    expect(status).toBe(201);
+    expect(mocks.uploads).toHaveLength(1);
+    expect(mocks.uploads[0].bytes).toBe(pdfBytes.byteLength);
+    expect(mocks.rpcCalls[0].params.p_sha256).toBe(expectedHash);
+    expect(body.data.reportKind).toBe("financial-summary");
+    expect(body.data.document.sha256).toBe(expectedHash);
   });
 
   it("reports an upload failure without saving metadata", async () => {

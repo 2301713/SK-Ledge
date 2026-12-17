@@ -194,6 +194,7 @@ export function buildReportPdf(report: GeneratedReport): jsPDF {
         ["Total Allocated (PHP)", formatPesos(totals.allocatedCentavos)],
         ["Total Expenses (PHP)", formatPesos(totals.expenseCentavos)],
         ["Total Contract Awards (PHP)", formatPesos(totals.awardCentavos)],
+        ["Recorded Funds Received (PHP)", formatPesos(totals.receivedFundsCentavos)],
         [
           "Remaining Balance, Allocated − Expenses (PHP)",
           formatPesos(totals.remainingCentavos),
@@ -220,11 +221,21 @@ export function buildReportPdf(report: GeneratedReport): jsPDF {
         2: { halign: "right", cellWidth: 34 },
       },
     });
+
+    notes.push(
+      "Recorded Funds Received is the total of saved funds-received entries dated within the selected period. It is not added to allocated, expense, award, or remaining values.",
+    );
   }
 
   if (report.truncated) {
     notes.push(
       "Note: the selected period has 500 or more ledger records. This report covers only the 500 most recent records; narrow the date range for a complete filing.",
+    );
+  }
+
+  if (report.kind === "financial-summary" && report.receivedFundsTruncated) {
+    notes.push(
+      "Note: the selected period has 500 or more saved funds-received entries. The Recorded Funds Received total covers only 500 entries; narrow the date range for a complete filing.",
     );
   }
 

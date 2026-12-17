@@ -3,6 +3,7 @@ import type { LedgerRecord } from "./records";
 import {
   buildFinancialSummaryReport,
   buildLiquidationReport,
+  buildReport,
   isInPeriod,
   manilaDate,
   reportFileName,
@@ -178,7 +179,10 @@ describe("buildFinancialSummaryReport", () => {
       awardCentavos: 300_000,
       remainingCentavos: 700_000,
       utilization: 0.3,
+      receivedFundsCentavos: 0,
     });
+    expect(report.receivedFundsCount).toBe(0);
+    expect(report.receivedFundsTruncated).toBe(false);
     expect(report.categories).toEqual([
       { label: "Supplies", amountCentavos: 250_000, share: 250_000 / 300_000 },
       { label: "Travel", amountCentavos: 50_000, share: 50_000 / 300_000 },
@@ -190,6 +194,78 @@ describe("buildFinancialSummaryReport", () => {
 
     expect(report.totals.utilization).toBe(0);
     expect(report.categories).toEqual([]);
+    expect(report.totals.receivedFundsCentavos).toBe(0);
+    expect(report.receivedFundsCount).toBe(0);
+  });
+
+  it("sums multiple received-fund entries without changing other totals", () => {
+    const records: LedgerRecord[] = [
+      {
+        record_type: "allocation",
+        amount: 1_000_000,
+        created_at: "2026-01-10T02:00:00.000Z",
+      },
+      expense("e1", 300_000, "2026-01-11T02:00:00.000Z"),
+    ];
+    const receivedFunds = [
+      { received_date: "2026-01-05", amount_centavos: 500_000 },
+      { received_date: "2026-02-20", amount_centavos: 125_050 },
+      { received_date: "2026-03-31", amount_centavos: 1 },
+    ];
+
+    const report = buildFinancialSummaryReport(records, meta, receivedFunds);
+
+    expect(report.totals.receivedFundsCentavos).toBe(625_051);
+    expect(report.receivedFundsCount).toBe(3);
+    expect(report.totals.allocatedCentavos).toBe(1_000_000);
+    expect(report.totals.expenseCentavos).toBe(300_000);
+    expect(report.totals.awardCentavos).toBe(0);
+    expect(report.totals.remainingCentavos).toBe(700_000);
+    expect(report.totals.utilization).toBe(0.3);
+  });
+
+  it("filters received funds by inclusive received_date boundaries only", () => {
+    const receivedFunds = [
+      { received_date: "2025-12-31", amount_centavos: 101 },
+      { received_date: "2026-01-01", amount_centavos: 200 },
+      { received_date: "2026-02-15", amount_centavos: 300 },
+      { received_date: "2026-03-31", amount_centavos: 400 },
+      { received_date: "2026-04-01", amount_centavos: 500 },
+      { received_date: "not-a-date", amount_centavos: 600 },
+      { received_date: "2026-02-01", amount_centavos: 700 },
+    ];
+
+    const report = buildFinancialSummaryReport([], meta, receivedFunds);
+
+    expect(report.receivedFundsCount).toBe(4);
+    expect(report.totals.receivedFundsCentavos).toBe(1_600);
+  });
+
+  it("keeps received funds out of liquidation reports and carries the truncation flag", () => {
+    const records = [expense("e1", 50_000, "2026-01-11T02:00:00.000Z")];
+    const receivedFunds = [
+      { received_date: "2026-01-15", amount_centavos: 999_999 },
+    ];
+
+    const liquidation = buildReport("liquidation", records, {}, meta, {
+      receivedFunds,
+      receivedFundsTruncated: true,
+    });
+    expect(liquidation.kind).toBe("liquidation");
+    expect(liquidation.kind === "liquidation" && liquidation.totalCentavos).toBe(
+      50_000,
+    );
+
+    const summary = buildReport("financial-summary", records, {}, meta, {
+      receivedFunds,
+      receivedFundsTruncated: true,
+    });
+    expect(summary.kind).toBe("financial-summary");
+    if (summary.kind === "financial-summary") {
+      expect(summary.totals.receivedFundsCentavos).toBe(999_999);
+      expect(summary.receivedFundsTruncated).toBe(true);
+      expect(summary.truncated).toBe(false);
+    }
   });
 });
 

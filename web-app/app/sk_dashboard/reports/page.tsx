@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { UserAccount } from "@/lib/useAuthStore";
 import { useToast } from "@/lib/useToast";
 import type { LedgerRecord } from "@/lib/records";
+import { loadReportReceivedFunds } from "@/lib/reportReceivedFunds";
 import {
   buildReport,
   formatPercent,
@@ -18,6 +19,7 @@ import {
   reportFileName,
   type GeneratedReport,
   type ReceiptLookup,
+  type ReceivedFundEntry,
   type ReportKind,
   type ReportMeta,
 } from "@/lib/reports";
@@ -346,6 +348,17 @@ export default function ReportsPage() {
 
       const records = Array.isArray(body?.data) ? body.data : [];
 
+      let receivedFunds: ReceivedFundEntry[] = [];
+      let receivedFundsTruncated = false;
+      if (selectedReports.includes("financial-summary")) {
+        const funds = await loadReportReceivedFunds(
+          dateRange.startDate,
+          dateRange.endDate,
+        );
+        receivedFunds = funds.entries;
+        receivedFundsTruncated = funds.truncated;
+      }
+
       let receipts: ReceiptLookup = {};
       if (filters.includeReceipts) {
         const expenseIds = [
@@ -375,7 +388,10 @@ export default function ReportsPage() {
       };
 
       const reports = selectedReports.map((kind) =>
-        buildReport(kind as ReportKind, records, receipts, meta),
+        buildReport(kind as ReportKind, records, receipts, meta, {
+          receivedFunds,
+          receivedFundsTruncated,
+        }),
       );
 
       const expenseRows = records.filter(
@@ -796,7 +812,7 @@ export default function ReportsPage() {
                     const summary =
                       report.kind === "liquidation"
                         ? `${report.rows.length} expense row${report.rows.length === 1 ? "" : "s"} • ₱${formatPesos(report.totalCentavos)} total${report.missingReceipts ? ` • ${report.missingReceipts} without receipts` : ""}`
-                        : `Utilization ${formatPercent(report.totals.utilization)} • ₱${formatPesos(report.totals.expenseCentavos)} expenses • ₱${formatPesos(report.totals.remainingCentavos)} remaining`;
+                        : `Utilization ${formatPercent(report.totals.utilization)} • ₱${formatPesos(report.totals.expenseCentavos)} expenses • ₱${formatPesos(report.totals.remainingCentavos)} remaining • Recorded Funds Received ₱${formatPesos(report.totals.receivedFundsCentavos)}`;
 
                     const links = linkSelections[report.kind] ?? {
                       projectIds: [],
@@ -921,8 +937,22 @@ export default function ReportsPage() {
                     </p>
                   )}
 
+                  {generatedReports.some(
+                    (report) =>
+                      report.kind === "financial-summary" &&
+                      report.receivedFundsTruncated,
+                  ) && (
+                    <p className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs font-medium text-danger">
+                      The selected period has 500 or more saved funds-received
+                      entries. Recorded Funds Received covers only 500 entries;
+                      narrow the date range for a complete filing.
+                    </p>
+                  )}
+
                   <p className="text-xs text-secondary-foreground">
                     Files are generated locally from ledger data for your barangay.
+                    Recorded Funds Received uses saved funds-received entries for
+                    the selected period and is not added to any other total.
                     Download them, or save a copy to the private vault. Archived
                     reports record the generated file; they are not an official COA
                     approval.

@@ -57,6 +57,17 @@ export interface CategoryTotal {
   share: number;
 }
 
+export interface ReceivedFundEntry {
+  /** Calendar date (YYYY-MM-DD) the funds were received. */
+  received_date: string;
+  amount_centavos: number;
+}
+
+export interface ReceivedFundInput {
+  received_date?: unknown;
+  amount_centavos?: unknown;
+}
+
 export interface FinancialSummaryReport {
   kind: "financial-summary";
   meta: ReportMeta;
@@ -66,9 +77,14 @@ export interface FinancialSummaryReport {
     awardCentavos: number;
     remainingCentavos: number;
     utilization: number;
+    /** Recorded funds received, kept separate from every other total. */
+    receivedFundsCentavos: number;
   };
   categories: CategoryTotal[];
+  /** Number of saved funds-received entries in the period. */
+  receivedFundsCount: number;
   truncated: boolean;
+  receivedFundsTruncated: boolean;
 }
 
 export type GeneratedReport = LiquidationReport | FinancialSummaryReport;
@@ -81,6 +97,51 @@ const MANILA_DATE = new Intl.DateTimeFormat("en-CA", {
 });
 
 const MAX_RECORDS_NOTE = 500;
+
+/** Cap for saved funds-received entries loaded for the Financial Summary. */
+export const RECEIVED_FUND_REPORT_LIMIT = 500;
+
+const REPORT_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isReportDate(value: unknown): value is string {
+  if (typeof value !== "string" || !REPORT_DATE_RE.test(value)) {
+    return false;
+  }
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+}
+
+/**
+ * Filters saved funds-received entries by inclusive received_date boundaries.
+ * Uses the stored calendar date; recorded_at is never used for the period.
+ */
+export function receivedFundsInPeriod(
+  entries: readonly ReceivedFundInput[],
+  meta: Pick<ReportMeta, "periodStart" | "periodEnd">,
+): ReceivedFundEntry[] {
+  const result: ReceivedFundEntry[] = [];
+
+  for (const entry of entries) {
+    if (!isReportDate(entry.received_date)) continue;
+    if (
+      entry.received_date < meta.periodStart ||
+      entry.received_date > meta.periodEnd
+    ) {
+      continue;
+    }
+    const amount = Number(entry.amount_centavos);
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    result.push({
+      received_date: entry.received_date,
+      amount_centavos: Math.trunc(amount),
+    });
+  }
+
+  return result;
+}
 
 function toCentavos(value: unknown): number {
   const amount = Number(value);
@@ -171,9 +232,17 @@ export function buildLiquidationReport(
 export function buildFinancialSummaryReport(
   records: readonly LedgerRecord[],
   meta: ReportMeta,
+  receivedFunds: readonly ReceivedFundInput[] = [],
+  options: { receivedFundsTruncated?: boolean } = {},
 ): FinancialSummaryReport {
   const inPeriod = records.filter((record) =>
     isInPeriod(record.created_at, meta.periodStart, meta.periodEnd),
+  );
+
+  const fundsInPeriod = receivedFundsInPeriod(receivedFunds, meta);
+  const receivedFundsCentavos = fundsInPeriod.reduce(
+    (total, entry) => total + entry.amount_centavos,
+    0,
   );
 
   const sumType = (type: LedgerRecord["record_type"]) =>
@@ -215,9 +284,12 @@ export function buildFinancialSummaryReport(
       remainingCentavos: allocatedCentavos - expenseCentavos,
       utilization:
         allocatedCentavos > 0 ? expenseCentavos / allocatedCentavos : 0,
+      receivedFundsCentavos,
     },
     categories,
+    receivedFundsCount: fundsInPeriod.length,
     truncated: records.length >= MAX_RECORDS_NOTE,
+    receivedFundsTruncated: options.receivedFundsTruncated ?? false,
   };
 }
 
@@ -226,10 +298,19 @@ export function buildReport(
   records: readonly LedgerRecord[],
   receipts: ReceiptLookup,
   meta: ReportMeta,
+  extras: {
+    receivedFunds?: readonly ReceivedFundInput[];
+    receivedFundsTruncated?: boolean;
+  } = {},
 ): GeneratedReport {
   return kind === "liquidation"
     ? buildLiquidationReport(records, receipts, meta)
-    : buildFinancialSummaryReport(records, meta);
+    : buildFinancialSummaryReport(
+        records,
+        meta,
+        extras.receivedFunds ?? [],
+        { receivedFundsTruncated: extras.receivedFundsTruncated },
+      );
 }
 
 export function formatPesos(centavos: number): string {
