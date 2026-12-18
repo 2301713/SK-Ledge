@@ -30,13 +30,13 @@ export default function NavBar() {
               height={30}
               alt="SK-Ledge Logo"
             />
-            <span className="font-extrabold text-base text-white tracking-tight">
+            <span className="whitespace-nowrap font-extrabold text-base text-white tracking-tight">
               SK-Ledge
             </span>
           </Link>
 
           {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-1">
             {NAV_LINKS.map((item) => (
               <Link
                 key={item.href}
@@ -49,12 +49,12 @@ export default function NavBar() {
           </nav>
 
           {/* Desktop CTAs */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-3">
             <ConnectButton />
 
             <Link
               href="/login"
-              className="px-4 py-2 bg-white/10 text-white text-xs font-bold rounded-xl hover:bg-white/20 transition-all border border-white/10"
+              className="whitespace-nowrap px-4 py-2 bg-white/10 text-white text-xs font-bold rounded-xl hover:bg-white/20 transition-all border border-white/10"
             >
               Sign In
             </Link>
@@ -62,7 +62,7 @@ export default function NavBar() {
 
           {/* Mobile Toggle */}
           <button
-            className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all"
+            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             aria-label="Toggle menu"
           >
@@ -76,7 +76,7 @@ export default function NavBar() {
 
         {/* Mobile Menu */}
         {isMobileMenuOpen && (
-          <div className="md:hidden mt-2 bg-slate-900/98 backdrop-blur-xl rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
+          <div className="lg:hidden mt-2 bg-slate-900/98 backdrop-blur-xl rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
             <div className="flex flex-col p-3 gap-2">
               {NAV_LINKS.map((item) => (
                 <Link

@@ -149,7 +149,10 @@ export default function SetCeilingForm({ barangay }: SetCeilingFormProps) {
         </div>
 
         <div className="space-y-2">
-          <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+          <label
+            htmlFor="ceiling-amount"
+            className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+          >
             Ceiling Amount (PHP)
           </label>
           <div className="relative">
@@ -159,8 +162,9 @@ export default function SetCeilingForm({ barangay }: SetCeilingFormProps) {
               </span>
             </div>
             <input
-              type="number"
-              step="any"
+              id="ceiling-amount"
+              type="text"
+              inputMode="decimal"
               value={ceiling}
               onChange={(e) => {
                 setCeiling(e.target.value);

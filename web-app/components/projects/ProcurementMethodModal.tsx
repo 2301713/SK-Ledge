@@ -212,14 +212,18 @@ export default function ProcurementMethodModal({
     return null;
   };
 
+  const clearRequiredFiles = () => {
+    setBusinessPermit(null);
+    setDtiRegistration(null);
+    setCor(null);
+  };
+
   const resetForm = () => {
     setDescription("");
     setActivityType("");
     setBidId("");
     setAwardId("");
-    setBusinessPermit(null);
-    setDtiRegistration(null);
-    setCor(null);
+    clearRequiredFiles();
     setFiles([]);
     setFileInputKey((current) => current + 1);
   };
@@ -454,7 +458,7 @@ export default function ProcurementMethodModal({
                                         </span>
                                       </span>
                                       {document ? (
-                                        <span className="flex items-center gap-3 text-secondary-foreground">
+                                        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-secondary-foreground">
                                           <span className="max-w-[220px] truncate">
                                             {document.file_name ||
                                               "Supplier document"}
@@ -638,6 +642,9 @@ export default function ProcurementMethodModal({
                         value={activityType}
                         onChange={(value) => {
                           setActivityType(value);
+                          if (value !== DIRECT_ACQUISITION_GOODS) {
+                            clearRequiredFiles();
+                          }
                           if (error) setError(null);
                         }}
                         aria-label="Procurement Activity Type"
@@ -697,7 +704,7 @@ export default function ProcurementMethodModal({
                               />
                               <p
                                 id={field.statusId}
-                                className={`text-[11px] font-semibold ${
+                                className={`break-all text-[11px] font-semibold ${
                                   selectedFile
                                     ? "text-primary"
                                     : "text-secondary-foreground"

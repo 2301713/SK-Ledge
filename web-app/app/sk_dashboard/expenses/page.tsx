@@ -859,9 +859,8 @@ export default function ExpensesPage() {
                   </div>
                   <input
                     id="expense-amount"
-                    type="number"
-                    step="0.01"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     value={form.amount}
                     onChange={(e) =>
                       handleInputChange("amount", e.target.value)
@@ -1139,12 +1138,12 @@ export default function ExpensesPage() {
                     key={file.id}
                     className="flex items-center justify-between rounded-xl border border-border bg-secondary/40 p-3"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="rounded-lg bg-success/10 p-2 text-success">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="shrink-0 rounded-lg bg-success/10 p-2 text-success">
                         <CheckCircle2 size={16} />
                       </div>
-                      <div>
-                        <p className="text-sm font-bold text-primary-foreground">
+                      <div className="min-w-0">
+                        <p className="break-all text-sm font-bold text-primary-foreground">
                           {file.name}
                         </p>
                         <p className="text-xs text-secondary-foreground">

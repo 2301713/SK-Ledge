@@ -289,4 +289,62 @@ describe("ProcurementMethodModal direct acquisition supplier documents", () => {
       screen.getByText(/does not prove legal compliance/i),
     ).toBeTruthy();
   });
+
+  it("clears selected supplier files when the activity type is changed away from direct acquisition", async () => {
+    renderModal();
+
+    fireEvent.change(
+      await screen.findByLabelText(/Procurement Method \/ Description/i),
+      { target: { value: "Purchase of school supplies" } },
+    );
+    fireEvent.click(
+      screen.getByRole("combobox", { name: /Procurement Activity Type/i }),
+    );
+    fireEvent.click(
+      screen.getByRole("option", { name: DIRECT_ACQUISITION_LABEL }),
+    );
+
+    attachRequiredFiles();
+    expect(screen.getByText("Selected: business-permit.pdf")).toBeTruthy();
+
+    const openTypeSelect = () =>
+      fireEvent.click(
+        screen.getByRole("combobox", { name: /Procurement Activity Type/i }),
+      );
+
+    openTypeSelect();
+    fireEvent.click(
+      screen.getByRole("option", {
+        name: /Other procurement activity \/ general record/i,
+      }),
+    );
+
+    openTypeSelect();
+    fireEvent.click(
+      screen.getByRole("option", { name: DIRECT_ACQUISITION_LABEL }),
+    );
+
+    expect(screen.getAllByText("Not selected")).toHaveLength(3);
+    expect(screen.queryByText(/^Selected:/)).toBeNull();
+
+    openTypeSelect();
+    fireEvent.click(
+      screen.getByRole("option", {
+        name: /Other procurement activity \/ general record/i,
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Save Procurement Record/i }),
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const postCall = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        url === "/api/procurement-methods" &&
+        (init as RequestInit | undefined)?.method === "POST",
+    );
+    const form = (postCall?.[1] as RequestInit).body as FormData;
+    expect(form.getAll("files")).toHaveLength(0);
+    expect(form.getAll("document_types")).toHaveLength(0);
+  });
 });

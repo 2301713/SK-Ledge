@@ -357,11 +357,15 @@ export default function AllocateFundsForm({
           {currentStep === 1 && (
             <div className="space-y-5 max-w-xl mx-auto animate-fadein">
               <div>
-                <label className="text-xs font-black uppercase tracking-wider text-secondary-foreground mb-2 flex items-center gap-2">
+                <label
+                  htmlFor="allocation-program-name"
+                  className="text-xs font-black uppercase tracking-wider text-secondary-foreground mb-2 flex items-center gap-2"
+                >
                   <FolderPlus className="w-4 h-4 text-primary" />
                   Program / Project Title
                 </label>
                 <input
+                  id="allocation-program-name"
                   type="text"
                   required
                   placeholder="e.g., Youth Leadership Summit 2026"
@@ -389,11 +393,15 @@ export default function AllocateFundsForm({
               </div>
 
               <div>
-                <label className="text-xs font-black uppercase tracking-wider text-secondary-foreground mb-2 flex items-center gap-2">
+                <label
+                  htmlFor="allocation-category"
+                  className="text-xs font-black uppercase tracking-wider text-secondary-foreground mb-2 flex items-center gap-2"
+                >
                   <Layers className="w-4 h-4 text-primary" />
                   Category
                 </label>
                 <Select
+                  id="allocation-category"
                   value={category}
                   onChange={(nextCategory) => setCategory(nextCategory)}
                 >
@@ -419,7 +427,10 @@ export default function AllocateFundsForm({
           {currentStep === 2 && (
             <div className="space-y-5 max-w-xl mx-auto animate-fadein">
               <div>
-                <label className="text-xs font-black uppercase tracking-wider text-secondary-foreground mb-2 flex items-center gap-2">
+                <label
+                  htmlFor="allocation-amount"
+                  className="text-xs font-black uppercase tracking-wider text-secondary-foreground mb-2 flex items-center gap-2"
+                >
                   <Coins className="w-4 h-4 text-primary" />
                   Allocated Amount (in PHP)
                 </label>
@@ -428,9 +439,10 @@ export default function AllocateFundsForm({
                     ₱
                   </span>
                   <input
-                    type="number"
+                    id="allocation-amount"
+                    type="text"
+                    inputMode="decimal"
                     required
-                    min="1"
                     placeholder="25000"
                     value={amountPhp}
                     onChange={(e) => {

@@ -391,7 +391,10 @@ export default function ReceivedFundsPage() {
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <div className="space-y-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                <label
+                  htmlFor="received-date"
+                  className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+                >
                   Received Date
                 </label>
                 <div className="relative">
@@ -399,6 +402,7 @@ export default function ReceivedFundsPage() {
                     <Calendar className="h-5 w-5 text-secondary-foreground" />
                   </div>
                   <input
+                    id="received-date"
                     type="date"
                     value={receivedDate}
                     max={todayInManila()}
@@ -410,7 +414,10 @@ export default function ReceivedFundsPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                <label
+                  htmlFor="received-amount"
+                  className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+                >
                   Amount Received (PHP)
                 </label>
                 <div className="relative">
@@ -418,6 +425,7 @@ export default function ReceivedFundsPage() {
                     <PhilippinePeso className="h-5 w-5 text-secondary-foreground" />
                   </div>
                   <input
+                    id="received-amount"
                     type="text"
                     inputMode="decimal"
                     value={amount}
@@ -431,10 +439,14 @@ export default function ReceivedFundsPage() {
               </div>
 
               <div className="space-y-2 md:col-span-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                <label
+                  htmlFor="received-source"
+                  className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+                >
                   Source of Funds
                 </label>
                 <textarea
+                  id="received-source"
                   value={source}
                   onChange={(event) => setSource(event.target.value)}
                   rows={2}
@@ -479,16 +491,16 @@ export default function ReceivedFundsPage() {
                   Official Receipt or Supporting Document
                 </label>
                 <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border bg-secondary/30 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="rounded-lg bg-white p-2 text-secondary-foreground shadow-sm">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="shrink-0 rounded-lg bg-white p-2 text-secondary-foreground shadow-sm">
                       {file ? (
                         <FileText className="h-5 w-5" />
                       ) : (
                         <Upload className="h-5 w-5" />
                       )}
                     </div>
-                    <div>
-                      <p className="text-sm font-bold text-primary-foreground">
+                    <div className="min-w-0">
+                      <p className="break-all text-sm font-bold text-primary-foreground">
                         {file ? file.name : "No supporting document selected"}
                       </p>
                       <p className="text-xs text-secondary-foreground">

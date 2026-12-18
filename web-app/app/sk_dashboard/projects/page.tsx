@@ -418,7 +418,10 @@ export default function ProjectsPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                <label
+                  htmlFor="project-budget-year"
+                  className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+                >
                   Budget Year
                 </label>
                 <div className="relative">
@@ -426,6 +429,7 @@ export default function ProjectsPage() {
                     <Calendar className="h-5 w-5 text-secondary-foreground" />
                   </div>
                   <input
+                    id="project-budget-year"
                     type="number"
                     required
                     min={2000}
@@ -447,7 +451,10 @@ export default function ProjectsPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                <label
+                  htmlFor="project-budget"
+                  className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+                >
                   Budget (PHP)
                 </label>
                 <div className="relative">
@@ -455,8 +462,9 @@ export default function ProjectsPage() {
                     <PhilippinePeso className="h-5 w-5 text-secondary-foreground" />
                   </div>
                   <input
-                    type="number"
-                    min="0"
+                    id="project-budget"
+                    type="text"
+                    inputMode="decimal"
                     placeholder="0.00"
                     className={inputClass}
                     value={formData.budget}

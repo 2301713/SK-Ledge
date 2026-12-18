@@ -469,10 +469,14 @@ export default function AnnualBudgetPage() {
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div className="space-y-2">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                  <label
+                    htmlFor="annual-budget-year"
+                    className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+                  >
                     Budget Year
                   </label>
                   <input
+                    id="annual-budget-year"
                     type="number"
                     min={2000}
                     max={2100}
@@ -490,10 +494,14 @@ export default function AnnualBudgetPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                  <label
+                    htmlFor="annual-total-amount"
+                    className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+                  >
                     Total Annual Budget (PHP)
                   </label>
                   <input
+                    id="annual-total-amount"
                     type="text"
                     inputMode="decimal"
                     value={totalAmount}
@@ -612,10 +620,14 @@ export default function AnnualBudgetPage() {
                       </Select>
                     </div>
                     <div className="md:col-span-3">
-                      <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                      <label
+                        htmlFor={`annual-line-amount-${item.key}`}
+                        className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+                      >
                         Amount (PHP)
                       </label>
                       <input
+                        id={`annual-line-amount-${item.key}`}
                         type="text"
                         inputMode="decimal"
                         value={item.amount}
@@ -692,7 +704,9 @@ export default function AnnualBudgetPage() {
                 {files.length > 0 && (
                   <ul className="space-y-1 text-xs text-secondary-foreground">
                     {files.map((file) => (
-                      <li key={`${file.name}-${file.size}`}>{file.name}</li>
+                      <li key={`${file.name}-${file.size}`} className="break-all">
+                        {file.name}
+                      </li>
                     ))}
                   </ul>
                 )}

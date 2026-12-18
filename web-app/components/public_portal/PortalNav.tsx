@@ -12,9 +12,13 @@ export default function PortalNav() {
   return (
     <nav className="sticky top-0 z-50 px-4 pb-3 pt-4 sm:px-6">
       <div className="mx-auto max-w-7xl">
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-white/90 px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-20px_rgba(15,23,42,0.2)] backdrop-blur-xl sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-white/90 px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-20px_rgba(15,23,42,0.2)] backdrop-blur-xl sm:px-5">
           {/* Brand */}
-          <Link href="/" className="group flex min-w-0 items-center gap-3">
+          <Link
+            href="/"
+            aria-label="SK-Ledge home"
+            className="group flex min-w-0 items-center gap-3"
+          >
             <Image
               src="/skledge-logo.png"
               height={40}
@@ -22,7 +26,7 @@ export default function PortalNav() {
               alt="SK-Ledge Logo"
               className="h-10 w-10 shrink-0 rounded-full object-contain transition group-hover:opacity-90"
             />
-            <div className="min-w-0">
+            <div className="hidden min-w-0 sm:block">
               <p className="truncate text-sm font-extrabold leading-none tracking-tight text-primary-foreground">
                 SK-Ledge
               </p>
@@ -36,7 +40,7 @@ export default function PortalNav() {
           <div className="flex shrink-0 items-center gap-2">
             <Link
               href={isBiddingPage ? "/public_portal" : "/open_bidding"}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-2.5 py-2 text-[11px] font-bold text-primary-foreground transition hover:border-primary/30 hover:bg-secondary hover:text-primary sm:px-4 sm:text-xs"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-border bg-white px-2 py-2 text-[11px] font-bold text-primary-foreground transition hover:border-primary/30 hover:bg-secondary hover:text-primary sm:px-4 sm:text-xs"
             >
               {isBiddingPage ? (
                 <Globe className="h-3.5 w-3.5" />
@@ -48,7 +52,7 @@ export default function PortalNav() {
 
             <Link
               href="/login"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-[11px] font-bold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 active:scale-95 sm:px-4 sm:text-xs"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-2 py-2 text-[11px] font-bold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 active:scale-95 sm:px-4 sm:text-xs"
             >
               Access Portal
               <ArrowUpRight className="h-3.5 w-3.5" />

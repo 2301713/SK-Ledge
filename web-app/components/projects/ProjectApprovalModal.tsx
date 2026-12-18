@@ -721,9 +721,11 @@ export default function ProjectApprovalModal({
                   <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
                     Meeting minutes file
                   </span>
-                  <span className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 px-3 py-2.5 text-xs font-semibold text-secondary-foreground transition hover:border-primary">
-                    <UploadCloud size={15} className="text-primary" />
-                    {minutesFile ? minutesFile.name : "Choose a PDF or image"}
+                  <span className="flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 px-3 py-2.5 text-xs font-semibold text-secondary-foreground transition hover:border-primary focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+                    <UploadCloud size={15} className="shrink-0 text-primary" />
+                    <span className="min-w-0 truncate" title={minutesFile?.name}>
+                      {minutesFile ? minutesFile.name : "Choose a PDF or image"}
+                    </span>
                     <input
                       type="file"
                       accept="application/pdf,image/jpeg,image/png,image/webp"
@@ -739,11 +741,13 @@ export default function ProjectApprovalModal({
                   <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
                     Resolution file
                   </span>
-                  <span className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 px-3 py-2.5 text-xs font-semibold text-secondary-foreground transition hover:border-primary">
-                    <UploadCloud size={15} className="text-primary" />
-                    {resolutionFile
-                      ? resolutionFile.name
-                      : "Choose a PDF or image"}
+                  <span className="flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 px-3 py-2.5 text-xs font-semibold text-secondary-foreground transition hover:border-primary focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+                    <UploadCloud size={15} className="shrink-0 text-primary" />
+                    <span className="min-w-0 truncate" title={resolutionFile?.name}>
+                      {resolutionFile
+                        ? resolutionFile.name
+                        : "Choose a PDF or image"}
+                    </span>
                     <input
                       type="file"
                       accept="application/pdf,image/jpeg,image/png,image/webp"

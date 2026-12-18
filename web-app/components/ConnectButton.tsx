@@ -18,11 +18,11 @@ export function ConnectButton() {
   // 1. While the app is loading/rendering on the server, show a clean, disabled placeholder
   if (!componentMounted) {
     return (
-      <div className="flex items-center justify-end p-4">
+      <div className="flex items-center justify-end">
         <button
           disabled
           type="button"
-          className="bg-slate-800/50 text-slate-500 font-semibold py-2 px-5 rounded-lg cursor-not-allowed border border-white/5 text-xs"
+          className="whitespace-nowrap bg-slate-800/50 text-slate-500 font-semibold py-2 px-5 rounded-lg cursor-not-allowed border border-white/5 text-xs"
         >
           Loading Wallet...
         </button>
@@ -32,7 +32,7 @@ export function ConnectButton() {
 
   // 2. Once mounted safely on the client, render the fully functional custom button
   return (
-    <div className="flex items-center justify-end p-4">
+    <div className="flex items-center justify-end">
       <RainbowConnectButton.Custom>
         {({
           account,
@@ -56,7 +56,7 @@ export function ConnectButton() {
                     <button
                       onClick={openConnectModal}
                       type="button"
-                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2 px-5 rounded-xl transition-all shadow-lg shadow-blue-600/20"
+                      className="whitespace-nowrap bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2 px-5 rounded-xl transition-all shadow-lg shadow-blue-600/20"
                     >
                       Connect Wallet
                     </button>
@@ -69,7 +69,7 @@ export function ConnectButton() {
                     <button
                       onClick={openChainModal}
                       type="button"
-                      className="bg-red-500 hover:bg-red-600 text-white text-xs font-bold py-2 px-5 rounded-xl transition-all"
+                      className="whitespace-nowrap bg-red-500 hover:bg-red-600 text-white text-xs font-bold py-2 px-5 rounded-xl transition-all"
                     >
                       Wrong Network
                     </button>
@@ -82,7 +82,7 @@ export function ConnectButton() {
                     <button
                       onClick={openChainModal}
                       type="button"
-                      className="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold py-2 px-3.5 rounded-xl border border-white/10 transition-all"
+                      className="whitespace-nowrap bg-white/10 hover:bg-white/20 text-white text-xs font-semibold py-2 px-3.5 rounded-xl border border-white/10 transition-all"
                     >
                       {chain.name}
                     </button>
@@ -90,7 +90,7 @@ export function ConnectButton() {
                     <button
                       onClick={openAccountModal}
                       type="button"
-                      className="bg-white text-slate-900 text-xs font-bold py-2 px-4 rounded-xl hover:bg-slate-100 transition-all"
+                      className="whitespace-nowrap bg-white text-slate-900 text-xs font-bold py-2 px-4 rounded-xl hover:bg-slate-100 transition-all"
                     >
                       {account.displayName}
                     </button>
