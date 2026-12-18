@@ -44,6 +44,7 @@ import ProjectPlanLinkModal from '@/components/projects/ProjectPlanLinkModal';
 import ProcurementMethodModal from '@/components/projects/ProcurementMethodModal';
 import Select from '@/components/ui/Select';
 import AmountPreview from '@/components/AmountPreview';
+import { parsePesoInput } from '@/lib/money';
 import {
   planDisplayLabel,
   type AbyipPpa,
@@ -246,6 +247,12 @@ export default function ProjectsPage() {
       return;
     }
 
+    const parsedBudget = parsePesoInput(formData.budget);
+    if (!parsedBudget.ok) {
+      setFormError(parsedBudget.error);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const response = await fetch('/api/projects', {
@@ -254,7 +261,7 @@ export default function ProjectsPage() {
         body: JSON.stringify({
           name: formData.name,
           category: formData.category,
-          budget: Number(formData.budget),
+          budget: parsedBudget.centavos / 100,
           fiscal_year: budgetYear,
           abyip_ppa_id: formData.abyip_ppa_id || null,
         }),
@@ -379,6 +386,9 @@ export default function ProjectsPage() {
                     required
                   />
                 </div>
+                <p className="text-[11px] text-secondary-foreground">
+                  Use the title shown on the proposal and official records.
+                </p>
               </div>
 
               <div className="space-y-2">
@@ -458,7 +468,11 @@ export default function ProjectsPage() {
                     required
                   />
                 </div>
-                <AmountPreview value={formData.budget} />
+                <AmountPreview
+                  value={formData.budget}
+                  offChain
+                  storageUnit="pesos"
+                />
               </div>
 
               <div className="space-y-2 md:col-span-2">

@@ -353,7 +353,7 @@ export default function SKUploadPage() {
     files: FileWithPreview[],
     type: "receipts" | "reports",
   ) => (
-    <div className="mt-4 max-h-60 space-y-2 overflow-y-auto pr-2 custom-scrollbar">
+    <div className="thin-scrollbar mt-4 max-h-60 space-y-2 overflow-y-auto pr-2">
       {files.map((item) => (
         <div
           key={item.id}

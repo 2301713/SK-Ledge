@@ -11,6 +11,8 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import Modal from "@/components/ui/Modal";
+import Select from "@/components/ui/Select";
 import {
   canRecordProjectDecision,
   isProjectApproved,
@@ -337,17 +339,13 @@ export default function ProjectApprovalModal({
   const showDecision = decision !== null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm"
-      onClick={onClose}
+    <Modal
+      onClose={onClose}
+      labelledBy="project-approval-title"
+      size="2xl"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="project-approval-title"
-        className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-border bg-white shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
+      {(close) => (
+        <>
         <header className="flex items-start justify-between gap-4 border-b border-border bg-secondary/30 px-6 py-5">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-secondary-foreground">
@@ -369,7 +367,7 @@ export default function ProjectApprovalModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close approval dialog"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-white text-secondary-foreground transition hover:bg-secondary"
           >
@@ -377,7 +375,7 @@ export default function ProjectApprovalModal({
           </button>
         </header>
 
-        <div className="space-y-6 overflow-y-auto px-6 py-6">
+        <div className="space-y-6 px-6 py-6">
           <p className="rounded-2xl border border-primary/15 bg-primary/[0.04] p-4 text-xs leading-relaxed text-secondary-foreground">
             SK-Ledge records what an authorized user enters. It does not certify
             that the meeting, vote, quorum, resolution, or Chairperson approval
@@ -589,22 +587,26 @@ export default function ProjectApprovalModal({
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                <div className="block space-y-1">
+                  <label
+                    htmlFor="project-decision-outcome"
+                    className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+                  >
                     Collective decision outcome
-                  </span>
-                  <select
+                  </label>
+                  <Select
+                    id="project-decision-outcome"
                     required
                     value={outcome}
-                    onChange={(event) =>
-                      setOutcome(event.target.value as "Approved" | "Rejected")
+                    onChange={(value) =>
+                      setOutcome(value === "Rejected" ? "Rejected" : "Approved")
                     }
-                    className={inputClass}
+                    wrapperClassName="mt-1"
                   >
                     <option value="Approved">Approved</option>
                     <option value="Rejected">Rejected</option>
-                  </select>
-                </label>
+                  </Select>
+                </div>
 
                 <label className="block space-y-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
@@ -841,7 +843,8 @@ export default function ProjectApprovalModal({
             </section>
           )}
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </Modal>
   );
 }

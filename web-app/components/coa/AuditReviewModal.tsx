@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import Modal from "@/components/ui/Modal";
 import {
   AUDIT_FINDINGS_MAX_LENGTH,
   AUDIT_STATUS_LABELS,
@@ -88,14 +89,6 @@ export default function AuditReviewModal({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
 
   useEffect(() => {
     let active = true;
@@ -238,17 +231,14 @@ export default function AuditReviewModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-primary-foreground/40 p-4 sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="audit-modal-title"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <Modal
+      onClose={onClose}
+      labelledBy="audit-modal-title"
+      size="xl"
     >
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-border bg-white p-6 shadow-2xl">
-        <div className="flex items-start justify-between gap-4">
+      {(close) => (
+        <div className="p-6">
+          <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-secondary-foreground">
               COA Review
@@ -262,7 +252,7 @@ export default function AuditReviewModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close audit dialog"
             className="rounded-xl p-2 text-secondary-foreground transition hover:bg-secondary"
           >
@@ -566,7 +556,7 @@ export default function AuditReviewModal({
           <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
               disabled={isSaving}
               className="rounded-xl border border-border px-5 py-2.5 text-sm font-bold text-secondary-foreground transition hover:bg-secondary disabled:opacity-50"
             >
@@ -586,7 +576,8 @@ export default function AuditReviewModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+        </div>
+      )}
+    </Modal>
   );
 }

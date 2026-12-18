@@ -662,7 +662,7 @@ export default function Sidebar({
             </header>
 
             {/* BODY */}
-            <div className="flex-1 overflow-y-auto px-6 py-7">
+            <div className="thin-scrollbar flex-1 overflow-y-auto px-6 py-7">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-8 ring-primary/[0.04]">
                 <LogOut className="h-6 w-6" />
               </div>

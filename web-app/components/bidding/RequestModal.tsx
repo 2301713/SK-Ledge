@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Modal from "@/components/ui/Modal";
 import { CheckCircle2, FileText, Send, X } from "lucide-react";
 
 interface RequestModalProps {
@@ -41,14 +42,14 @@ export default function RequestModal({
   if (!visible) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm animate-fadein"
-      onClick={onClose}
+    <Modal
+      open={visible}
+      onClose={onClose}
+      labelledBy="request-modal-title"
+      size="lg"
     >
-      <div
-        className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-border bg-white shadow-[0_24px_60px_-20px_rgba(15,23,42,0.35)]"
-        onClick={(event) => event.stopPropagation()}
-      >
+      {(close) => (
+        <>
         <div className="h-1 w-full bg-gradient-to-r from-primary via-primary to-tertiary" />
 
         <header className="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
@@ -60,7 +61,10 @@ export default function RequestModal({
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
                 Package Request
               </p>
-              <h2 className="mt-1 text-xl font-black tracking-tight text-primary-foreground">
+              <h2
+                id="request-modal-title"
+                className="mt-1 text-xl font-black tracking-tight text-primary-foreground"
+              >
                 Request bidding documents
               </h2>
               <p className="mt-1 text-xs text-secondary-foreground">
@@ -72,7 +76,7 @@ export default function RequestModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close request form"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-white text-secondary-foreground transition hover:bg-secondary hover:text-primary-foreground"
           >
@@ -93,7 +97,7 @@ export default function RequestModal({
               </p>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={close}
                 className="mt-6 inline-flex items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-xs font-black uppercase tracking-widest text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 active:scale-95"
               >
                 Close
@@ -161,7 +165,8 @@ export default function RequestModal({
             </div>
           )}
         </form>
-      </div>
-    </div>
+        </>
+      )}
+    </Modal>
   );
 }

@@ -109,19 +109,20 @@ async function openDateStep() {
   await screen.findByText("Select Date Range");
 }
 
+function chooseOption(label: string, optionName: string) {
+  fireEvent.click(screen.getByLabelText(label));
+  fireEvent.click(screen.getByRole("option", { name: optionName }));
+}
+
 describe("report period presets", () => {
   it("generates and archives exact leap-year February month dates", async () => {
     await openDateStep();
 
-    fireEvent.change(screen.getByLabelText("Reporting Period"), {
-      target: { value: "monthly" },
-    });
+    chooseOption("Reporting Period", "Monthly");
     fireEvent.change(screen.getByLabelText("Year"), {
       target: { value: "2024" },
     });
-    fireEvent.change(screen.getByLabelText("Month"), {
-      target: { value: "2" },
-    });
+    chooseOption("Month", "February");
 
     const start = screen.getByLabelText("Start Date") as HTMLInputElement;
     const end = screen.getByLabelText("End Date") as HTMLInputElement;
@@ -175,15 +176,11 @@ describe("report period presets", () => {
     fireEvent.change(start, { target: { value: "2025-03-01" } });
     fireEvent.change(end, { target: { value: "2025-03-15" } });
 
-    fireEvent.change(screen.getByLabelText("Reporting Period"), {
-      target: { value: "quarterly" },
-    });
+    chooseOption("Reporting Period", "Quarterly");
     expect(start.disabled).toBe(true);
     expect(start.value).not.toBe("2025-03-01");
 
-    fireEvent.change(screen.getByLabelText("Reporting Period"), {
-      target: { value: "custom" },
-    });
+    chooseOption("Reporting Period", "Custom dates");
     expect(start.disabled).toBe(false);
     expect(start.value).toBe("2025-03-01");
     expect(end.value).toBe("2025-03-15");

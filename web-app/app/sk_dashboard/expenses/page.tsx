@@ -28,6 +28,7 @@ import {
 import { sumBarangayCentavos } from "@/lib/spending";
 import Select from "@/components/ui/Select";
 import AmountPreview from "@/components/AmountPreview";
+import { parsePesoInput } from "@/lib/money";
 import {
   RECEIPT_MAX_FILES,
   buildReceiptUrl,
@@ -316,8 +317,9 @@ export default function ExpensesPage() {
     paymentReference: string;
   } | null>(null);
 
-  const pendingExpenseCentavos = Number.isFinite(parseFloat(form.amount))
-    ? Math.round(parseFloat(form.amount) * 100)
+  const parsedExpenseAmount = parsePesoInput(form.amount);
+  const pendingExpenseCentavos = parsedExpenseAmount.ok
+    ? parsedExpenseAmount.centavos
     : 0;
   const ceilingExceeded =
     hasCeiling &&
@@ -512,8 +514,10 @@ export default function ExpensesPage() {
   const validateForm = () => {
     const errors: string[] = [];
 
-    if (!form.amount || parseFloat(form.amount) <= 0) {
-      errors.push("Please enter a valid amount");
+    if (!form.amount.trim()) {
+      errors.push("Please enter an amount in pesos.");
+    } else if (!parsedExpenseAmount.ok) {
+      errors.push(parsedExpenseAmount.error);
     }
 
     if (!form.vendor.trim()) {
@@ -584,13 +588,18 @@ export default function ExpensesPage() {
       return;
     }
 
+    if (!parsedExpenseAmount.ok) {
+      toast.error(parsedExpenseAmount.error);
+      return;
+    }
+
     resetWriteContract();
 
     try {
       pendingReceiptsRef.current = [...receipts];
       submitRef.current = {
         barangay,
-        amount: Math.round(parseFloat(form.amount) * 100),
+        amount: parsedExpenseAmount.centavos,
         purpose: `${form.description} — Vendor: ${form.vendor}`,
         category: form.category,
         projectId: form.projectId || null,
@@ -844,7 +853,10 @@ export default function ExpensesPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* AMOUNT */}
               <div className="space-y-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                <label
+                  htmlFor="expense-amount"
+                  className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+                >
                   Amount (₱)
                 </label>
                 <div className="relative">
@@ -852,6 +864,7 @@ export default function ExpensesPage() {
                     <PhilippinePeso className="h-5 w-5 text-secondary-foreground" />
                   </div>
                   <input
+                    id="expense-amount"
                     type="number"
                     step="0.01"
                     min="0"

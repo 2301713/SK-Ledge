@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Loader2, Paperclip, X } from "lucide-react";
+import Modal from "@/components/ui/Modal";
 
 export type BudgetEvidenceParentType = "abyip" | "allocation";
 
@@ -166,17 +167,13 @@ export default function BudgetEvidenceModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm"
-      onClick={onClose}
+    <Modal
+      onClose={onClose}
+      labelledBy="budget-evidence-title"
+      size="xl"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="budget-evidence-title"
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-border bg-white shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
+      {(close) => (
+        <>
         <header className="flex items-start justify-between gap-4 border-b border-border bg-secondary/30 px-6 py-5">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-secondary-foreground">
@@ -198,7 +195,7 @@ export default function BudgetEvidenceModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close evidence dialog"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-white text-secondary-foreground transition hover:bg-secondary"
           >
@@ -343,7 +340,7 @@ export default function BudgetEvidenceModal({
               <div className="flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={close}
                   className="rounded-xl border border-border px-4 py-2.5 text-xs font-bold text-primary-foreground transition hover:bg-secondary"
                 >
                   Close
@@ -376,7 +373,7 @@ export default function BudgetEvidenceModal({
             {!canAttach && (
               <button
                 type="button"
-                onClick={onClose}
+                onClick={close}
                 className="rounded-xl border border-border px-4 py-2.5 text-xs font-bold text-primary-foreground transition hover:bg-secondary"
               >
                 Close
@@ -384,7 +381,8 @@ export default function BudgetEvidenceModal({
             )}
           </div>
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </Modal>
   );
 }

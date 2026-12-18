@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
 import { MapPin, Tag, X } from "lucide-react";
+import Modal from "@/components/ui/Modal";
 import type { BiddingProject } from "../../app/open_bidding/types";
 import StatusBadge from "./StatusBadge";
 import TimelineItem from "./TimelineItem";
@@ -17,43 +17,23 @@ export default function ProcurementDetailModal({
   project,
   onClose,
 }: ProcurementDetailModalProps) {
-  useEffect(() => {
-    if (!visible) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [visible, onClose]);
-
   if (!visible || !project) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm animate-fadein"
-      onClick={onClose}
+    <Modal
+      open={visible}
+      onClose={onClose}
+      labelledBy="procurement-detail-title"
+      size="3xl"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="procurement-detail-title"
-        className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-border bg-white shadow-[0_24px_60px_-20px_rgba(15,23,42,0.35)]"
-        onClick={(event) => event.stopPropagation()}
-      >
+      {(close) => (
+        <>
         <div className="h-1 w-full shrink-0 bg-gradient-to-r from-primary via-primary to-tertiary" />
 
         <header className="relative shrink-0 border-b border-border bg-gradient-to-br from-primary/[0.07] via-white to-white px-6 py-6">
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close procurement details"
             className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-white text-secondary-foreground transition hover:bg-secondary hover:text-primary-foreground"
           >
@@ -114,7 +94,7 @@ export default function ProcurementDetailModal({
           </div>
         </header>
 
-        <div className="overflow-y-auto px-6 py-6">
+        <div className="px-6 py-6">
           <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-secondary-foreground">
@@ -211,7 +191,8 @@ export default function ProcurementDetailModal({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </Modal>
   );
 }

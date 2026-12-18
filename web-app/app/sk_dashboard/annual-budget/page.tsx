@@ -486,8 +486,13 @@ export default function AnnualBudgetPage() {
                     value={budgetYear}
                     onChange={(event) => setBudgetYear(event.target.value)}
                     className={inputClass}
+                    placeholder="e.g. 2026"
                     required
                   />
+                  <p className="text-[11px] text-secondary-foreground">
+                    Use the four-digit budget year that matches the linked
+                    projects or ABYIP PPAs.
+                  </p>
                 </div>
 
                 <div className="space-y-2">
@@ -629,6 +634,7 @@ export default function AnnualBudgetPage() {
                         placeholder="0.00"
                         required
                       />
+                      <AmountPreview value={item.amount} offChain />
                     </div>
                     <div className="flex items-end justify-end md:col-span-1">
                       <button

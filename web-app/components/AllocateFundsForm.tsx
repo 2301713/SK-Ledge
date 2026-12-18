@@ -33,7 +33,7 @@ import { describeWalletError } from "@/lib/walletErrors";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import Select from "@/components/ui/Select";
 import AmountPreview from "@/components/AmountPreview";
-import { describePesoInput } from "@/lib/money";
+import { describePesoInput, parsePesoInput } from "@/lib/money";
 import {
   DEFAULT_EXPENSE_CATEGORIES,
   fetchCategories,
@@ -145,7 +145,8 @@ export default function AllocateFundsForm({
     return `This allocation of ${formatCentavos(amountCentavos)} exceeds the remaining ceiling of ${formatCentavos(remainingCentavos)} for ${barangay}. The ceiling is ${formatCentavos(ceilingCentavos)} and ${formatCentavos(allocatedCentavos)} is already allocated. Lower the amount or raise the ceiling first.`;
   };
 
-  const reviewAmountCentavos = Math.round(Number(amountPhp) * 100);
+  const parsedAmount = parsePesoInput(amountPhp);
+  const reviewAmountCentavos = parsedAmount.ok ? parsedAmount.centavos : 0;
   const headroomAfterCentavos =
     Number(remainingCentavos) - reviewAmountCentavos;
 
@@ -177,13 +178,12 @@ export default function AllocateFundsForm({
       return;
     }
     if (currentStep === 2) {
-      const amount = Number(amountPhp);
-      if (!amountPhp || !Number.isFinite(amount) || amount <= 0) {
-        setFormError("Enter an allocation amount greater than zero.");
+      if (!parsedAmount.ok) {
+        setFormError(parsedAmount.error);
         return;
       }
 
-      const violation = ceilingViolation(Math.round(amount * 100));
+      const violation = ceilingViolation(parsedAmount.centavos);
       if (violation) {
         setFormError(violation);
         return;
@@ -228,11 +228,11 @@ export default function AllocateFundsForm({
       return;
     }
 
-    const amountCentavos = Math.round(Number(amountPhp) * 100);
-    if (!Number.isFinite(amountCentavos) || amountCentavos <= 0) {
-      setFormError("Enter an allocation amount greater than zero.");
+    if (!parsedAmount.ok) {
+      setFormError(parsedAmount.error);
       return;
     }
+    const amountCentavos = parsedAmount.centavos;
 
     // Re-check at signing time: the ceiling may have changed since review.
     const violation = ceilingViolation(amountCentavos);
@@ -300,15 +300,6 @@ export default function AllocateFundsForm({
 
   const describedAmount = describePesoInput(amountPhp);
   const amountDescription = describedAmount.ok ? describedAmount.text : "";
-
-  const formatCurrency = (val: string) => {
-    const num = parseFloat(val);
-    if (isNaN(num)) return "₱0.00";
-    return new Intl.NumberFormat("en-PH", {
-      style: "currency",
-      currency: "PHP",
-    }).format(num);
-  };
 
   return (
     <div className="w-full overflow-hidden rounded-3xl border border-border bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-16px_rgba(15,23,42,0.10)]">
@@ -511,7 +502,7 @@ export default function AllocateFundsForm({
                   <div className="flex justify-between items-center">
                     <span className="text-secondary-foreground">Amount:</span>
                     <span className="font-black text-primary text-lg">
-                      {formatCurrency(amountPhp)}
+                      {parsedAmount.ok ? formatCentavos(parsedAmount.centavos) : "—"}
                     </span>
                   </div>
                   <p className="text-right text-[11px] leading-snug text-secondary-foreground">

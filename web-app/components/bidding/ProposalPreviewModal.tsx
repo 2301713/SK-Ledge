@@ -1,6 +1,7 @@
 "use client";
 
 import { ExternalLink, FileText, X } from "lucide-react";
+import Modal from "@/components/ui/Modal";
 import { parseProposalUrl } from "@/lib/bidProposal";
 
 interface ProposalPreviewModalProps {
@@ -31,17 +32,13 @@ export default function ProposalPreviewModal({
   const previewable = canPreviewInline(proposalUrl);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
+    <Modal
+      onClose={onClose}
+      label={`${vendorName} bid proposal`}
+      size="3xl"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${vendorName} bid proposal`}
-        onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-border bg-white shadow-2xl"
-      >
+      {(close) => (
+        <>
         <header className="flex items-center justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -69,7 +66,7 @@ export default function ProposalPreviewModal({
             </a>
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
               aria-label="Close proposal preview"
               className="flex h-9 w-9 items-center justify-center rounded-xl text-secondary-foreground transition hover:bg-secondary hover:text-primary-foreground"
             >
@@ -107,7 +104,8 @@ export default function ProposalPreviewModal({
             </a>
           </div>
         )}
-      </div>
-    </div>
+        </>
+      )}
+    </Modal>
   );
 }

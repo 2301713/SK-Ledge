@@ -321,6 +321,7 @@ export default function CompleteVendorProfileScreen() {
                       setError("");
                     }}
                     placeholder="Juan Dela Cruz"
+                    hint="Use the name on your registered vendor documents."
                     error={fieldError}
                     autoCapitalize="words"
                     editable={!saving && !loadingUser}
@@ -336,6 +337,7 @@ export default function CompleteVendorProfileScreen() {
                       setError("");
                     }}
                     placeholder="Acme Trading Corp."
+                    hint="The business name shown on your bids."
                     error={companyError}
                     autoCapitalize="words"
                     editable={!saving && !loadingUser}
@@ -351,6 +353,7 @@ export default function CompleteVendorProfileScreen() {
                       setError("");
                     }}
                     placeholder="juan.delacruz"
+                    hint="Use 3–30 letters, numbers, dots, or underscores."
                     error={usernameError}
                     autoCapitalize="none"
                     editable={!saving && !loadingUser}
@@ -377,6 +380,7 @@ export default function CompleteVendorProfileScreen() {
                       setError("");
                     }}
                     placeholder="0917 123 4567"
+                    hint="Use a PH mobile number, e.g. 0917 123 4567."
                     keyboardType="phone-pad"
                     error={contactError}
                     autoCapitalize="none"

@@ -15,12 +15,15 @@ export default function AmountPreview({
   id,
   className = "",
   offChain = false,
+  storageUnit = "centavos",
 }: {
   value: string;
   id?: string;
   className?: string;
   /** Use wording for records kept only in the app database. */
   offChain?: boolean;
+  /** How the saved field stores the amount. */
+  storageUnit?: "centavos" | "pesos";
 }) {
   if (!value.trim()) return null;
 
@@ -39,6 +42,15 @@ export default function AmountPreview({
   }
 
   const described = describePesoInput(value);
+  const verb = offChain ? "Saved" : "Recorded on-chain";
+  const unitNote =
+    storageUnit === "pesos"
+      ? parsed.hasCentavos
+        ? `${verb} as ${formatCentavosAsPeso(parsed.centavos)} in pesos.`
+        : `Whole pesos — ${offChain ? "saved" : "recorded"} as ${formatCentavosAsPeso(parsed.centavos)} in pesos.`
+      : parsed.hasCentavos
+        ? `${verb} as ${parsed.centavos.toLocaleString("en-PH")} centavos.`
+        : `Whole pesos — ${offChain ? "saved" : "recorded"} as ${parsed.centavos.toLocaleString("en-PH")} centavos (${formatCentavosAsPeso(parsed.centavos)}).`;
 
   return (
     <p
@@ -50,9 +62,7 @@ export default function AmountPreview({
       <span>
         {described.ok ? described.text : null}
         <span className="mt-0.5 block font-medium text-secondary-foreground/80">
-          {parsed.hasCentavos
-            ? `${offChain ? "Saved" : "Recorded on-chain"} as ${parsed.centavos.toLocaleString("en-PH")} centavos.`
-            : `Whole pesos — ${offChain ? "saved" : "recorded"} as ${parsed.centavos.toLocaleString("en-PH")} centavos (${formatCentavosAsPeso(parsed.centavos)}).`}
+          {unitNote}
         </span>
       </span>
     </p>

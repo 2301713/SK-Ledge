@@ -15,6 +15,7 @@ export default function FormField({
   value,
   onChangeText,
   placeholder,
+  hint,
   error,
   secure = false,
   showSecure = false,
@@ -29,6 +30,8 @@ export default function FormField({
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;
+  /** Short example or format guidance shown until an error appears. */
+  hint?: string;
   error?: string;
   secure?: boolean;
   showSecure?: boolean;
@@ -79,6 +82,7 @@ export default function FormField({
           className="font-inter-medium ml-3 flex-1 text-[15px] text-primary-foreground"
           placeholder={placeholder}
           placeholderTextColor="#94A3B8"
+          accessibilityHint={error ? undefined : hint}
           value={value}
           onChangeText={onChangeText}
           onFocus={() => setFocused(true)}
@@ -117,6 +121,10 @@ export default function FormField({
           className="font-inter-medium mt-1.5 ml-0.5 text-[11px] text-danger"
         >
           {error}
+        </Text>
+      ) : hint ? (
+        <Text className="font-inter mt-1.5 ml-0.5 text-[10px] leading-4 text-secondary-foreground/80">
+          {hint}
         </Text>
       ) : null}
     </View>

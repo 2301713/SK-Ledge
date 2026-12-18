@@ -402,6 +402,7 @@ export default function Profile() {
                       value={nameDraft}
                       onChangeText={setNameDraft}
                       placeholder="Juan Dela Cruz"
+                      hint="Use the name on your registered vendor documents."
                       error={fieldErrors.name}
                       autoCapitalize="words"
                       editable={!saving}
@@ -412,6 +413,7 @@ export default function Profile() {
                       value={companyDraft}
                       onChangeText={setCompanyDraft}
                       placeholder="Acme Trading Corp."
+                      hint="The business name shown on your bids."
                       error={fieldErrors.company}
                       autoCapitalize="words"
                       editable={!saving}
@@ -422,6 +424,7 @@ export default function Profile() {
                       value={contactDraft}
                       onChangeText={setContactDraft}
                       placeholder="0917 123 4567"
+                      hint="Optional. Use a PH mobile number, e.g. 0917 123 4567."
                       keyboardType="phone-pad"
                       error={fieldErrors.contact}
                       autoCapitalize="none"

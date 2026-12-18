@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import Modal from "@/components/ui/Modal";
 import { ExternalLink, FileText, Loader2, ShieldCheck, X } from "lucide-react";
 
 interface RecordDocumentsModalProps {
@@ -44,14 +45,6 @@ export default function RecordDocumentsModal({
   const [documents, setDocuments] = useState<RecordDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
 
   useEffect(() => {
     let active = true;
@@ -97,38 +90,38 @@ export default function RecordDocumentsModal({
   }, [recordType, blockchainRecordId]);
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-primary-foreground/40 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Documents for ${reference}`}
-      onClick={onClose}
+    <Modal
+      onClose={onClose}
+      labelledBy="record-documents-title"
+      size="md"
+      zIndexClassName="z-[60]"
     >
-      <div
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-border bg-white shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-border p-5">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-              Supporting Documents
-            </p>
-            <h2 className="mt-1 text-lg font-black tracking-tight text-primary-foreground">
-              {reference}
-            </h2>
-            <p className="text-xs text-secondary-foreground">{barangay}</p>
+      {(close) => (
+        <>
+          <div className="flex items-start justify-between gap-4 border-b border-border p-5">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
+                Supporting Documents
+              </p>
+              <h2
+                id="record-documents-title"
+                className="mt-1 text-lg font-black tracking-tight text-primary-foreground"
+              >
+                {reference}
+              </h2>
+              <p className="text-xs text-secondary-foreground">{barangay}</p>
+            </div>
+            <button
+              type="button"
+              onClick={close}
+              className="rounded-xl p-2 text-secondary-foreground transition hover:bg-secondary"
+              aria-label="Close documents"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl p-2 text-secondary-foreground transition hover:bg-secondary"
-            aria-label="Close documents"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
 
-        <div className="space-y-3 p-5">
+          <div className="space-y-3 p-5">
           {isLoading ? (
             <div className="flex items-center justify-center gap-3 py-10 text-secondary-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -178,8 +171,9 @@ export default function RecordDocumentsModal({
               </a>
             ))
           )}
-        </div>
-      </div>
-    </div>
+          </div>
+        </>
+      )}
+    </Modal>
   );
 }

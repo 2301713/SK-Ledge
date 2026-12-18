@@ -177,6 +177,10 @@ export default function Select({
   const generatedId = useId();
   const triggerId = id ?? `select-${generatedId}`;
   const panelId = `${triggerId}-listbox`;
+  const optionId = (index: number) => `${panelId}-option-${index}`;
+  const invalid =
+    buttonProps["aria-invalid"] === true ||
+    buttonProps["aria-invalid"] === "true";
 
   const visibleOptions = query.trim()
     ? options.filter((option) =>
@@ -238,7 +242,7 @@ export default function Select({
     const active = listRef.current?.children[highlight] as
       | HTMLElement
       | undefined;
-    active?.scrollIntoView({ block: "nearest" });
+    active?.scrollIntoView?.({ block: "nearest" });
   }, [highlight, open]);
 
   const commit = (option: SelectOption) => {
@@ -314,10 +318,12 @@ export default function Select({
         compact ? "text-xs" : "text-sm",
       ].join(" ")
     : [
-        "group flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border border-border bg-white text-left",
+        "group flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border bg-white text-left",
         "font-semibold text-primary-foreground shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
-        "transition-all hover:border-primary/40",
-        "focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20",
+        invalid
+          ? "border-danger hover:border-danger focus:border-danger focus:ring-danger/20"
+          : "border-border hover:border-primary/40 focus:border-primary focus:ring-primary/20",
+        "transition-all focus:outline-none focus:ring-2",
         "disabled:cursor-not-allowed disabled:bg-secondary/60 disabled:text-secondary-foreground",
         compact ? "py-2 pr-3 text-xs" : "py-3.5 pr-4 text-sm",
       ].join(" ");
@@ -345,6 +351,9 @@ export default function Select({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
+        aria-activedescendant={
+          open && visibleOptions[highlight] ? optionId(highlight) : undefined
+        }
         aria-required={required || undefined}
         disabled={disabled}
         onClick={() => (open ? closePanel() : openPanel())}
@@ -383,7 +392,7 @@ export default function Select({
                   bottom: position.bottom,
                 } as CSSProperties
               }
-              className="z-[90] flex flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-[0_24px_48px_-24px_rgba(15,23,42,0.35)]"
+              className="z-[90] flex animate-menu flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-[0_24px_48px_-24px_rgba(15,23,42,0.35)]"
             >
               {searchable ? (
                 <div className="border-b border-border/70 p-2">
@@ -404,13 +413,18 @@ export default function Select({
                       placeholder="Search…"
                       aria-label="Search options"
                       aria-controls={panelId}
+                      aria-activedescendant={
+                        visibleOptions[highlight]
+                          ? optionId(highlight)
+                          : undefined
+                      }
                       className="w-full rounded-xl border border-border bg-secondary/40 py-2 pl-8 pr-3 text-xs font-semibold text-primary-foreground outline-none transition-colors placeholder:font-medium placeholder:text-secondary-foreground/70 focus:border-primary focus:bg-white"
                     />
                   </div>
                 </div>
               ) : null}
 
-              <div ref={listRef} className="overflow-y-auto p-1.5">
+              <div ref={listRef} className="thin-scrollbar overflow-y-auto p-1.5">
                 {visibleOptions.length === 0 ? (
                   <p className="px-3 py-2.5 text-xs font-medium text-secondary-foreground">
                     No matches
@@ -423,6 +437,7 @@ export default function Select({
                     return (
                       <button
                         key={`${option.value}-${index}`}
+                        id={optionId(index)}
                         type="button"
                         role="option"
                         aria-selected={isSelected}

@@ -1,3 +1,4 @@
+import AmountPreview from "@/components/ui/AmountPreview";
 import PrimaryButton from "@/components/ui/PrimaryButton";
 import { SubmitBidSkeleton } from "@/components/ui/Skeletons";
 import Skeleton from "@/components/ui/Skeleton";
@@ -11,10 +12,7 @@ import {
   isProjectApproved,
   type Project,
 } from "@/lib/projects";
-import {
-  describePesoInput,
-  parsePesoInput,
-} from "@/lib/money";
+import { parsePesoInput } from "@/lib/money";
 import * as DocumentPicker from "expo-document-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
@@ -67,17 +65,6 @@ export default function SubmitBidPage() {
   // Spelling out the typed amount keeps "1,500" and "1,500.50" distinct before
   // the bid is submitted, since both are valid bids but very different offers.
   const parsedAmount = parsePesoInput(amount);
-  const describedAmount = parsedAmount.ok ? describePesoInput(amount) : null;
-  const amountPreview = !amount.trim()
-    ? null
-    : parsedAmount.ok
-      ? {
-          ok: true as const,
-          text: describedAmount?.ok ? describedAmount.text : "",
-          centavos: parsedAmount.centavos,
-          hasCentavos: parsedAmount.hasCentavos,
-        }
-      : { ok: false as const, error: parsedAmount.error };
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
@@ -161,13 +148,12 @@ export default function SubmitBidPage() {
 
   const validate = () => {
     const errors: Record<string, string> = {};
-    const bidAmount = Number(amount.replace(/,/g, ""));
 
     if (!amount.trim()) {
       errors.amount = "Enter your total bid amount.";
-    } else if (!Number.isFinite(bidAmount) || bidAmount <= 0) {
-      errors.amount = "Bid amount must be a valid amount greater than zero.";
-    } else if (project && bidAmount > project.budget) {
+    } else if (!parsedAmount.ok) {
+      errors.amount = parsedAmount.error;
+    } else if (project && parsedAmount.centavos / 100 > project.budget) {
       errors.amount = `Bid cannot exceed the approved budget of ${formatPeso(
         project.budget,
       )}.`;
@@ -185,7 +171,8 @@ export default function SubmitBidPage() {
   };
 
   const handleSubmit = async () => {
-    if (!validate() || !project || !userId || !selectedFile) return;
+    if (!validate() || !project || !userId || !selectedFile || !parsedAmount.ok)
+      return;
 
     setIsSubmitting(true);
     setSubmitError("");
@@ -215,7 +202,7 @@ export default function SubmitBidPage() {
       // budget, and duplicate checks; the form validation is only for UX.
       const { error: bidError } = await supabase.rpc("submit_bid", {
         p_project_id: project.id,
-        p_amount_php: Number(amount.replace(/,/g, "")),
+        p_amount_php: parsedAmount.centavos / 100,
         p_timeline: timeline.trim(),
         p_notes: notes.trim() || null,
         p_proposal_path: storagePath,
@@ -401,7 +388,7 @@ export default function SubmitBidPage() {
                 className="font-inter flex-1 py-3.5 text-base text-primary-foreground"
                 placeholder="0.00"
                 placeholderTextColor="#64748B"
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 value={amount}
                 onChangeText={(value) => {
                   setAmount(value);
@@ -414,33 +401,16 @@ export default function SubmitBidPage() {
               <Text className="font-inter-medium mt-1.5 text-xs text-danger">
                 {fieldErrors.amount}
               </Text>
-            ) : amountPreview && !amountPreview.ok ? (
-              <Text className="font-inter-medium mt-1.5 text-xs text-danger">
-                {amountPreview.error}
-              </Text>
             ) : (
               <View className="mt-1.5 flex-row items-center gap-1.5">
                 <Info size={12} color="#64748B" />
                 <Text className="font-inter text-xs text-secondary-foreground">
-                  Must not exceed the approved budget.
+                  Must not exceed the approved budget. Use up to two decimal
+                  places for centavos.
                 </Text>
               </View>
             )}
-            {amountPreview?.ok ? (
-              <View className="mt-2 flex-row items-start gap-2 rounded-xl border border-border bg-secondary/40 px-3 py-2">
-                <CheckCircle size={14} color="#10B981" style={{ marginTop: 1 }} />
-                <View className="flex-1">
-                  <Text className="font-inter-semibold text-[11px] leading-4 text-primary-foreground">
-                    {amountPreview.text}
-                  </Text>
-                  <Text className="font-inter mt-0.5 text-[10px] text-secondary-foreground">
-                    {amountPreview.hasCentavos
-                      ? `Recorded as ${amountPreview.centavos.toLocaleString("en-PH")} centavos.`
-                      : `Whole pesos — recorded as ${amountPreview.centavos.toLocaleString("en-PH")} centavos.`}
-                  </Text>
-                </View>
-              </View>
-            ) : null}
+            <AmountPreview value={amount} unit="pesos" />
           </View>
 
           <View className="mb-5">
@@ -464,7 +434,11 @@ export default function SubmitBidPage() {
               <Text className="font-inter-medium mt-1.5 text-xs text-danger">
                 {fieldErrors.timeline}
               </Text>
-            ) : null}
+            ) : (
+              <Text className="font-inter mt-1.5 text-xs text-secondary-foreground">
+                Example: 45 days or 6 months.
+              </Text>
+            )}
           </View>
 
           {/* Document Upload */}

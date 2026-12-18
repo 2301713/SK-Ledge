@@ -12,6 +12,7 @@ import { describeWalletError } from "@/lib/walletErrors";
 import { Settings, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
 import Select from "@/components/ui/Select";
 import AmountPreview from "@/components/AmountPreview";
+import { parsePesoInput } from "@/lib/money";
 import {
   BATANGAS_BARANGAY_IDENTITIES,
   canonicalizeBarangay,
@@ -27,6 +28,7 @@ interface SetCeilingFormProps {
 
 export default function SetCeilingForm({ barangay }: SetCeilingFormProps) {
   const [ceiling, setCeiling] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
   const canonicalBarangay = barangay ? canonicalizeBarangay(barangay) : null;
   const identity = canonicalBarangay
     ? BATANGAS_BARANGAY_IDENTITIES.find(
@@ -83,13 +85,20 @@ export default function SetCeilingForm({ barangay }: SetCeilingFormProps) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     reset();
+    setFormError(null);
     if (!canonicalBarangay || !ceiling || showAuthorizationError) return;
+
+    const parsedCeiling = parsePesoInput(ceiling);
+    if (!parsedCeiling.ok) {
+      setFormError(parsedCeiling.error);
+      return;
+    }
 
     writeContract({
       address: CONTRACT_ADDRESS,
       abi: SK_LEDGE_ABI,
       functionName: "setAllocationCeiling",
-      args: [canonicalBarangay, BigInt(Math.round(Number(ceiling) * 100))],
+      args: [canonicalBarangay, BigInt(parsedCeiling.centavos)],
       gas: BigInt(500000),
     });
   };
@@ -153,13 +162,22 @@ export default function SetCeilingForm({ barangay }: SetCeilingFormProps) {
               type="number"
               step="any"
               value={ceiling}
-              onChange={(e) => setCeiling(e.target.value)}
+              onChange={(e) => {
+                setCeiling(e.target.value);
+                setFormError(null);
+              }}
               placeholder="e.g. 100000"
               required
+              aria-invalid={Boolean(formError)}
               className={inputClass}
             />
           </div>
           <AmountPreview value={ceiling} />
+          {formError && (
+            <p role="alert" className="text-xs font-medium text-danger">
+              {formError}
+            </p>
+          )}
         </div>
       </div>
 

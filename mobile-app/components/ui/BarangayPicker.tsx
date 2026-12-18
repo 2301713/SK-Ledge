@@ -1,6 +1,7 @@
 import { BATANGAS_BARANGAYS } from "@/lib/batangasBarangays";
 import { Check, ChevronDown, MapPin, Search, X } from "lucide-react-native";
 import React, { useMemo, useState } from "react";
+import { useReducedMotion } from "react-native-reanimated";
 import {
   FlatList,
   Modal,
@@ -29,6 +30,7 @@ export default function BarangayPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const reduceMotion = useReducedMotion();
 
   const options = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -86,7 +88,7 @@ export default function BarangayPicker({
 
       <Modal
         visible={open}
-        animationType="slide"
+        animationType={reduceMotion ? "none" : "slide"}
         transparent
         onRequestClose={close}
       >
@@ -105,7 +107,12 @@ export default function BarangayPicker({
                   Batangas barangays · search by name or municipality
                 </Text>
               </View>
-              <TouchableOpacity onPress={close} hitSlop={10}>
+              <TouchableOpacity
+                onPress={close}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close barangay picker"
+              >
                 <X size={20} color="#64748B" />
               </TouchableOpacity>
             </View>

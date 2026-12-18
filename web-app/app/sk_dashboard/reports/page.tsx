@@ -10,6 +10,7 @@ import { Card, CardHeader } from "@/components/dashboard/ui/Card";
 import { supabase } from "@/lib/supabase";
 import { UserAccount } from "@/lib/useAuthStore";
 import { useToast } from "@/lib/useToast";
+import Select from "@/components/ui/Select";
 import type { LedgerRecord } from "@/lib/records";
 import { loadReportReceivedFunds } from "@/lib/reportReceivedFunds";
 import {
@@ -713,22 +714,20 @@ export default function ReportsPage() {
                   >
                     Reporting Period
                   </label>
-                  <select
+                  <Select
                     id="report-period-preset"
                     value={periodPreset}
-                    onChange={(event) =>
-                      selectPeriodPreset(
-                        event.target.value as ReportPeriodPreset,
-                      )
+                    onChange={(value) =>
+                      selectPeriodPreset(value as ReportPeriodPreset)
                     }
-                    className={selectClass}
+                    wrapperClassName="w-full"
                   >
                     {REPORT_PERIOD_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <p className="text-xs text-secondary-foreground">
                     Presets only fill the start and end dates. They are not
                     official templates or legal deadlines.
@@ -773,22 +772,20 @@ export default function ReportsPage() {
                         >
                           Month
                         </label>
-                        <select
+                        <Select
                           id="report-period-month"
-                          value={periodCalendar.month}
-                          onChange={(event) =>
-                            updatePeriodCalendar({
-                              month: Number(event.target.value),
-                            })
+                          value={String(periodCalendar.month)}
+                          onChange={(value) =>
+                            updatePeriodCalendar({ month: Number(value) })
                           }
-                          className={selectClass}
+                          wrapperClassName="w-full"
                         >
                           {MONTH_OPTIONS.map((option) => (
                             <option key={option.value} value={option.value}>
                               {option.label}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                     )}
 
@@ -800,22 +797,20 @@ export default function ReportsPage() {
                         >
                           Quarter
                         </label>
-                        <select
+                        <Select
                           id="report-period-quarter"
-                          value={periodCalendar.quarter}
-                          onChange={(event) =>
-                            updatePeriodCalendar({
-                              quarter: Number(event.target.value),
-                            })
+                          value={String(periodCalendar.quarter)}
+                          onChange={(value) =>
+                            updatePeriodCalendar({ quarter: Number(value) })
                           }
-                          className={selectClass}
+                          wrapperClassName="w-full"
                         >
                           {QUARTER_OPTIONS.map((option) => (
                             <option key={option.value} value={option.value}>
                               {option.label}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                     )}
 
@@ -827,22 +822,20 @@ export default function ReportsPage() {
                         >
                           Half-year
                         </label>
-                        <select
+                        <Select
                           id="report-period-half"
-                          value={periodCalendar.half}
-                          onChange={(event) =>
-                            updatePeriodCalendar({
-                              half: Number(event.target.value),
-                            })
+                          value={String(periodCalendar.half)}
+                          onChange={(value) =>
+                            updatePeriodCalendar({ half: Number(value) })
                           }
-                          className={selectClass}
+                          wrapperClassName="w-full"
                         >
                           {HALF_YEAR_OPTIONS.map((option) => (
                             <option key={option.value} value={option.value}>
                               {option.label}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                     )}
                   </div>
@@ -1106,7 +1099,7 @@ export default function ReportsPage() {
                                 <p className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
                                   Expenses
                                 </p>
-                                <div className="mt-1 max-h-40 space-y-1 overflow-y-auto">
+                                <div className="thin-scrollbar mt-1 max-h-40 space-y-1 overflow-y-auto">
                                   {sourceLinkOptions.expenses.slice(0, 100).map((expense) => (
                                     <label
                                       key={expense.id}
@@ -1212,21 +1205,22 @@ export default function ReportsPage() {
               >
                 Report type
               </label>
-              <select
+              <Select
                 id="archive-kind-filter"
+                compact
                 value={archiveFilters.reportKind}
-                onChange={(event) =>
+                onChange={(value) =>
                   setArchiveFilters((prev) => ({
                     ...prev,
-                    reportKind: event.target.value,
+                    reportKind: value,
                   }))
                 }
-                className="mt-1 rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-primary-foreground"
+                wrapperClassName="mt-1 w-44"
               >
                 <option value="">All types</option>
                 <option value="liquidation">Liquidation Report</option>
                 <option value="financial-summary">Financial Summary</option>
-              </select>
+              </Select>
             </div>
             <div>
               <label

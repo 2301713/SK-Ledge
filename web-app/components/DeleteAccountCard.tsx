@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, Loader2, Trash2, X } from "lucide-react";
+import Modal from "@/components/ui/Modal";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/lib/useToast";
@@ -99,18 +100,17 @@ export default function DeleteAccountCard({
         </div>
       </Card>
 
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm animate-fadein"
-          onClick={close}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-account-title"
-            onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-md overflow-hidden rounded-3xl border border-border bg-white shadow-[-24px_0_60px_-24px_rgba(1,56,168,0.35)]"
-          >
+      <Modal
+        open={isOpen}
+        onClose={close}
+        labelledBy="delete-account-title"
+        size="sm"
+        zIndexClassName="z-[100]"
+        dismissible={!isDeleting}
+        closeOnBackdrop={!isDeleting}
+      >
+        {(modalClose) => (
+          <>
             <div className="h-1 w-full bg-danger" />
 
             <div className="flex items-start justify-between gap-4 px-5 pt-5">
@@ -119,7 +119,7 @@ export default function DeleteAccountCard({
               </div>
               <button
                 type="button"
-                onClick={close}
+                onClick={modalClose}
                 disabled={isDeleting}
                 aria-label="Close delete account confirmation"
                 className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-white text-secondary-foreground transition hover:bg-secondary disabled:opacity-50"
@@ -177,16 +177,16 @@ export default function DeleteAccountCard({
               </button>
               <button
                 type="button"
-                onClick={close}
+                onClick={modalClose}
                 disabled={isDeleting}
                 className="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:bg-secondary disabled:opacity-50"
               >
                 Keep my account
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </>
   );
 }

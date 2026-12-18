@@ -46,6 +46,34 @@ describe("FormField", () => {
     expect(screen.getByText("Use at least 8 characters.")).toBeTruthy();
   });
 
+  it("shows short helper text until an error replaces it", () => {
+    const { rerender } = render(
+      <FormField
+        label="Contact Number"
+        icon={NoopIcon}
+        value=""
+        onChangeText={() => {}}
+        hint="Example: 0917 123 4567"
+      />,
+    );
+
+    expect(screen.getByText("Example: 0917 123 4567")).toBeTruthy();
+
+    rerender(
+      <FormField
+        label="Contact Number"
+        icon={NoopIcon}
+        value=""
+        onChangeText={() => {}}
+        hint="Example: 0917 123 4567"
+        error="Enter a valid PH mobile number."
+      />,
+    );
+
+    expect(screen.getByText("Enter a valid PH mobile number.")).toBeTruthy();
+    expect(screen.queryByText("Example: 0917 123 4567")).toBeNull();
+  });
+
   it("toggles password visibility through the eye button", () => {
     const onToggleSecure = vi.fn();
 
