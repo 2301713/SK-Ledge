@@ -3,7 +3,6 @@
 import LogoLoader from "@/components/LogoLoader";
 import { useEffect, useMemo, useRef, useState } from "react";
 import SideBar from "@/components/dashboard/SideBar";
-import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import StatCard from "@/components/dashboard/ui/StatCard";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
@@ -74,7 +73,6 @@ export default function DisbursementsPage() {
   const { currentUser, isLoading, setCurrentUser, setIsLoading } =
     useAuthStore();
   const toast = useToast();
-  const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [page, setPage] = useState(1);
   const [audits, setAudits] = useState<Record<string, ExpenseAudit>>({});
@@ -379,17 +377,9 @@ export default function DisbursementsPage() {
     (item) => item.compliance === "Pending Docs",
   ).length;
 
-  const filtered = disbursements.filter((item) => {
-    const query = searchQuery.toLowerCase();
-    const matchesSearch =
-      item.id.toLowerCase().includes(query) ||
-      item.payee.toLowerCase().includes(query) ||
-      item.category.toLowerCase().includes(query) ||
-      item.brgy.toLowerCase().includes(query);
-    const matchesStatus =
-      statusFilter === "all" || item.compliance === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const filtered = disbursements.filter(
+    (item) => statusFilter === "all" || item.compliance === statusFilter,
+  );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -436,15 +426,6 @@ export default function DisbursementsPage() {
       />
 
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
-        <TopBar
-          userName={currentUser.full_name}
-          userEmail={currentUser.email}
-          searchValue={searchQuery}
-          onSearchChange={(value) => {
-            setSearchQuery(value);
-            setPage(1);
-          }}
-        />
 
         <PageHeader
           eyebrow="Audit Ledger"

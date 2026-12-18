@@ -11,7 +11,6 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import SideBar from "@/components/dashboard/SideBar";
-import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
 import TablePager from "@/components/dashboard/ui/TablePager";
@@ -408,11 +407,6 @@ export default function SKUploadPage() {
       />
 
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
-        <TopBar
-          userName={currentUser.full_name}
-          userEmail={currentUser.email}
-          hideSearch
-        />
 
         <PageHeader
           eyebrow={

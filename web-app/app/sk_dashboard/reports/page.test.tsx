@@ -18,7 +18,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/components/dashboard/SideBar", () => ({ default: () => null }));
-vi.mock("@/components/dashboard/ui/TopBar", () => ({ default: () => null }));
 
 vi.mock("@/lib/useToast", () => ({
   useToast: () => ({

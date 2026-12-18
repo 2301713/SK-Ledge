@@ -28,7 +28,6 @@ import { syncRecord } from '@/lib/syncRecord';
 import { finalizeAward } from '@/lib/finalizeAward';
 import { describeWalletError } from '@/lib/walletErrors';
 import { canonicalizeBarangay } from '@/lib/batangasBarangays';
-import TopBar from '@/components/dashboard/ui/TopBar';
 import PageHeader from '@/components/dashboard/ui/PageHeader';
 import { Card } from '@/components/dashboard/ui/Card';
 import StatCard from '@/components/dashboard/ui/StatCard';
@@ -414,11 +413,6 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
       )}
 
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
-        <TopBar
-          userName={currentUser?.full_name ?? 'SK Official'}
-          userEmail={currentUser?.email}
-          hideSearch
-        />
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <PageHeader

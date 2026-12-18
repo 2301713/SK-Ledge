@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, BookOpen, Calendar, ListChecks, Plus } from "lucide-react";
 
 import SideBar from "@/components/dashboard/SideBar";
-import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
 import { supabase } from "@/lib/supabase";
@@ -271,7 +270,6 @@ export default function PlansPage() {
       />
 
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
-        <TopBar userName={currentUser.full_name} userEmail={currentUser.email} />
 
         <PageHeader
           eyebrow="Youth Plan Register"

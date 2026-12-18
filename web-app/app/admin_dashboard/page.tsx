@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import SideBar from "@/components/dashboard/SideBar";
-import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import LogoLoader from "@/components/LogoLoader";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
@@ -50,7 +49,6 @@ export default function AdminDashboardPage() {
   } = useAuthStore();
 
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
-  const [search, setSearch] = useState("");
   const [accountType, setAccountType] = useState<"all" | "web" | "vendor">(
     "all",
   );
@@ -167,21 +165,8 @@ export default function AdminDashboardPage() {
       return accountType === "vendor" ? isVendor : !isVendor;
     });
 
-    const query = search.trim().toLowerCase();
-    if (!query) return typeFiltered;
-    return typeFiltered.filter((account) =>
-      [
-        account.full_name,
-        account.username,
-        account.email,
-        account.role_type,
-        account.barangay,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(query),
-    );
-  }, [accountType, pendingAccounts, search]);
+    return typeFiltered;
+  }, [accountType, pendingAccounts]);
 
   const totalPages = Math.max(1, Math.ceil(filteredAccounts.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -246,16 +231,6 @@ export default function AdminDashboardPage() {
       )}
 
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
-        <TopBar
-          userName={currentUser?.full_name ?? "Admin"}
-          userEmail={currentUser?.email}
-          searchValue={search}
-          onSearchChange={(value) => {
-            setSearch(value);
-            setPage(1);
-          }}
-        />
-
         <PageHeader
           eyebrow="Admin Dashboard"
           title="System Overview"

@@ -28,7 +28,6 @@ import {
   DEFAULT_PROJECT_CATEGORIES,
   fetchCategories,
 } from '@/lib/categories';
-import TopBar from '@/components/dashboard/ui/TopBar';
 import PageHeader from '@/components/dashboard/ui/PageHeader';
 import { Card, CardHeader } from '@/components/dashboard/ui/Card';
 import StatCard from '@/components/dashboard/ui/StatCard';
@@ -326,7 +325,6 @@ export default function ProjectsPage() {
       />
 
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
-        <TopBar userName={currentUser.full_name} userEmail={currentUser.email} />
 
         <PageHeader
           eyebrow="SK Officials"

@@ -57,7 +57,6 @@ vi.mock("@/lib/syncRecord", () => ({
 }));
 
 vi.mock("@/components/dashboard/SideBar", () => ({ default: () => null }));
-vi.mock("@/components/dashboard/ui/TopBar", () => ({ default: () => null }));
 
 vi.mock("@/lib/supabase", async () => {
   const { buildSupabaseBrowserModule } = await import(

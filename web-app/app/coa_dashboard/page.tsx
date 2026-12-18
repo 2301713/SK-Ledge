@@ -14,7 +14,6 @@ import {
 } from "@/lib/batangasDistricts";
 import { useRecordsSync } from "@/lib/useRecordsSync";
 import SideBar from "@/components/dashboard/SideBar";
-import TopBar from "@/components/dashboard/ui/TopBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import StatCard from "@/components/dashboard/ui/StatCard";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
@@ -406,11 +405,6 @@ export default function COADashboard() {
       />
 
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
-        <TopBar
-          userName={currentUser.full_name}
-          userEmail={currentUser.email}
-          hideSearch
-        />
 
         <PageHeader
           eyebrow="Commission on Audit"
