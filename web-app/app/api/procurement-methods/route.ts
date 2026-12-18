@@ -3,8 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import {
+  parseProcurementDocumentTypes,
   procurementMethodWriteError,
+  validateProcurementDocumentSet,
   validateProcurementMethodPayload,
+  type ProcurementDocumentType,
 } from "@/lib/procurementMethods";
 import {
   RECEIPT_BUCKET,
@@ -149,7 +152,7 @@ export async function GET(req: NextRequest) {
       const { data: documentRows, error: documentError } = await admin
         .from("documents")
         .select(
-          "id, procurement_method_id, file_name, mime_type, size_bytes, sha256, created_at",
+          "id, procurement_method_id, procurement_document_type, file_name, mime_type, size_bytes, sha256, created_at",
         )
         .in("procurement_method_id", methodIds);
 
@@ -227,6 +230,7 @@ export async function POST(req: NextRequest) {
     const validation = validateProcurementMethodPayload({
       project_id: formData.get("project_id"),
       method_description: formData.get("method_description"),
+      activity_type: formData.get("activity_type"),
       bid_id: formData.get("bid_id"),
       award_id: formData.get("award_id"),
     });
@@ -313,6 +317,34 @@ export async function POST(req: NextRequest) {
       if (fileError) return errorResponse(fileError, 400);
     }
 
+    const rawDocumentTypes = formData.getAll("document_types");
+    if (
+      rawDocumentTypes.length > 0 &&
+      rawDocumentTypes.length !== incoming.length
+    ) {
+      return errorResponse(
+        "The supplier document types must match the attached files. Try again.",
+        400,
+      );
+    }
+
+    const parsedDocumentTypes = parseProcurementDocumentTypes(
+      rawDocumentTypes.length > 0
+        ? rawDocumentTypes
+        : incoming.map(() => null),
+    );
+    if ("error" in parsedDocumentTypes) {
+      return errorResponse(parsedDocumentTypes.error, 400);
+    }
+
+    const documentSetError = validateProcurementDocumentSet(
+      method.activity_type,
+      parsedDocumentTypes.value,
+    );
+    if (documentSetError) {
+      return errorResponse(documentSetError.error, 400);
+    }
+
     const uploadedPaths: string[] = [];
     const documents: {
       storagePath: string;
@@ -320,6 +352,7 @@ export async function POST(req: NextRequest) {
       mimeType: string;
       sizeBytes: number;
       sha256: string;
+      procurementDocumentType: ProcurementDocumentType | null;
     }[] = [];
 
     if (incoming.length > 0) {
@@ -338,7 +371,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      for (const file of incoming) {
+      for (const [index, file] of incoming.entries()) {
         const bytes = Buffer.from(await file.arrayBuffer());
         const sha256 = createHash("sha256").update(bytes).digest("hex");
         const storagePath = `${user.id}/${randomUUID()}-${sanitizeReceiptFileName(
@@ -370,6 +403,7 @@ export async function POST(req: NextRequest) {
           mimeType: file.type,
           sizeBytes: file.size,
           sha256,
+          procurementDocumentType: parsedDocumentTypes.value[index] ?? null,
         });
       }
     }
@@ -382,12 +416,16 @@ export async function POST(req: NextRequest) {
         p_bid_id: method.bid_id,
         p_award_id: method.award_id,
         p_method_description: method.method_description,
+        p_activity_type: method.activity_type,
         p_recorded_by: user.id,
         p_storage_paths: documents.map((document) => document.storagePath),
         p_file_names: documents.map((document) => document.fileName),
         p_mime_types: documents.map((document) => document.mimeType),
         p_size_bytes: documents.map((document) => document.sizeBytes),
         p_sha256: documents.map((document) => document.sha256),
+        p_document_types: documents.map(
+          (document) => document.procurementDocumentType,
+        ),
       },
     );
 

@@ -87,7 +87,7 @@ export async function GET(
     const { data: document, error: documentError } = await admin
       .from("documents")
       .select(
-        "id, uploaded_by, storage_path, document_kind, project_id, received_fund_id, procurement_method_id, abyip_ppa_id, allocation_id, expense_audit_id, annual_budget_id, expense_id"
+        "id, uploaded_by, storage_path, document_kind, project_id, received_fund_id, procurement_method_id, procurement_document_type, abyip_ppa_id, allocation_id, expense_audit_id, annual_budget_id, expense_id"
       )
       .eq("id", id)
       .maybeSingle();
@@ -104,7 +104,9 @@ export async function GET(
     }
 
     const isReceivedFundDocument = Boolean(document.received_fund_id);
-    const isProcurementDocument = Boolean(document.procurement_method_id);
+    const isProcurementDocument =
+      Boolean(document.procurement_method_id) ||
+      Boolean(document.procurement_document_type);
     const isAbyipBudgetDocument = Boolean(document.abyip_ppa_id);
     const isAllocationDocument = Boolean(document.allocation_id);
     const isCoaAuditDocument =

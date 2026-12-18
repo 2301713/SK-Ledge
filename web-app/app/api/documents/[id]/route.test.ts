@@ -471,6 +471,7 @@ describe("GET /api/documents/[id] procurement document access", () => {
     mocks.document = {
       ...(mocks.document ?? {}),
       procurement_method_id: "method-2",
+      procurement_document_type: "dti_registration",
     };
     mocks.procurementMethod = {
       id: "method-2",
@@ -481,6 +482,20 @@ describe("GET /api/documents/[id] procurement document access", () => {
 
     expect(status).toBe(307);
     expect(mocks.procurementMethodLookups).toEqual(["method-2"]);
+  });
+
+  it("rejects a typed supplier document that has no exact purchase record link", async () => {
+    mocks.document = {
+      ...(mocks.document ?? {}),
+      procurement_method_id: null,
+      procurement_document_type: "cor",
+    };
+    mocks.procurementMethod = null;
+
+    const { status } = await callGet();
+
+    expect(status).toBe(403);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
   });
 
   it("returns 500 when the procurement-method owner lookup fails", async () => {

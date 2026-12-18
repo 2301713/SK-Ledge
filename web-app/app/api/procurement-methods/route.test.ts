@@ -100,6 +100,7 @@ vi.mock("@supabase/supabase-js", () => {
             barangay: params.p_barangay,
             bid_id: params.p_bid_id,
             award_id: params.p_award_id,
+            activity_type: params.p_activity_type ?? null,
             method_description: params.p_method_description,
             recorded_by: params.p_recorded_by,
             recorded_at: "2026-12-16T09:00:00.000Z",
@@ -107,6 +108,8 @@ vi.mock("@supabase/supabase-js", () => {
           documents: paths.map((_, index) => ({
             id: `doc-${index + 1}`,
             procurement_method_id: METHOD_ID,
+            procurement_document_type:
+              (params.p_document_types as (string | null)[])[index] ?? null,
             document_kind: "procurement_support",
             file_name: (params.p_file_names as string[])[index],
             mime_type: (params.p_mime_types as string[])[index],
@@ -174,6 +177,7 @@ function docFile(
 function methodForm(
   overrides: Record<string, string> = {},
   files: File[] = [],
+  documentTypes?: string[],
 ) {
   const form = new FormData();
   const fields: Record<string, string> = {
@@ -184,9 +188,24 @@ function methodForm(
   for (const [key, value] of Object.entries(fields)) {
     if (value !== "") form.append(key, value);
   }
-  for (const file of files) form.append("files", file);
+  files.forEach((file, index) => {
+    form.append("files", file);
+    if (documentTypes) form.append("document_types", documentTypes[index] ?? "");
+  });
   return form;
 }
+
+const directAcquisitionFiles = () => [
+  docFile(["permit"], "business-permit.pdf"),
+  docFile(["dti"], "dti-registration.pdf"),
+  docFile(["cor"], "certificate-of-registration.pdf"),
+];
+
+const directAcquisitionTypes = [
+  "business_permit",
+  "dti_registration",
+  "cor",
+];
 
 async function callPost(form: FormData) {
   const response = await POST(
@@ -390,9 +409,131 @@ describe("POST /api/procurement-methods recording and documents", () => {
       p_project_id: 7,
       p_bid_id: null,
       p_award_id: null,
+      p_activity_type: null,
       p_recorded_by: "chair-1",
       p_storage_paths: [],
+      p_document_types: [],
     });
+  });
+
+  it("requires all three supplier documents for a Direct Acquisition — Purchase of Goods record before uploading", async () => {
+    const missingAll = await callPost(
+      methodForm({ activity_type: "direct_acquisition_goods" }),
+    );
+    expect(missingAll.status).toBe(400);
+    expect(missingAll.body.error).toContain("Business Permit");
+    expect(missingAll.body.error).toContain("DTI Registration");
+    expect(missingAll.body.error).toContain("Certificate of Registration (COR)");
+    expect(state.uploads).toHaveLength(0);
+    expect(state.rpcCalls).toHaveLength(0);
+
+    const missingOne = await callPost(
+      methodForm(
+        { activity_type: "direct_acquisition_goods" },
+        directAcquisitionFiles().slice(0, 2),
+        directAcquisitionTypes.slice(0, 2),
+      ),
+    );
+    expect(missingOne.status).toBe(400);
+    expect(missingOne.body.error).toContain(
+      "Certificate of Registration (COR) missing",
+    );
+    expect(state.uploads).toHaveLength(0);
+    expect(state.rpcCalls).toHaveLength(0);
+  });
+
+  it("saves the three typed supplier documents with the exact purchase and allows extra generic support", async () => {
+    const { status, body } = await callPost(
+      methodForm(
+        { activity_type: "direct_acquisition_goods" },
+        [
+          ...directAcquisitionFiles(),
+          docFile(["quotation"], "quotation.pdf"),
+        ],
+        [...directAcquisitionTypes, ""],
+      ),
+    );
+
+    expect(status).toBe(201);
+    expect(body.data.activity_type).toBe("direct_acquisition_goods");
+    expect(body.data.documents).toHaveLength(4);
+    expect(
+      body.data.documents.map(
+        (document: Row) => document.procurement_document_type,
+      ),
+    ).toEqual(["business_permit", "dti_registration", "cor", null]);
+    expect(state.uploads).toHaveLength(4);
+    expect(state.rpcCalls).toHaveLength(1);
+    expect(state.rpcCalls[0].params).toMatchObject({
+      p_activity_type: "direct_acquisition_goods",
+      p_document_types: ["business_permit", "dti_registration", "cor", null],
+    });
+  });
+
+  it("rejects invalid, duplicate, mismatched, or non-direct supplier document types before uploading", async () => {
+    const files = directAcquisitionFiles();
+
+    const invalid = await callPost(
+      methodForm(
+        { activity_type: "direct_acquisition_goods" },
+        files,
+        ["business_permit", "philgeps", "cor"],
+      ),
+    );
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error).toContain("document type is not valid");
+
+    const duplicate = await callPost(
+      methodForm(
+        { activity_type: "direct_acquisition_goods" },
+        files,
+        ["business_permit", "business_permit", "cor"],
+      ),
+    );
+    expect(duplicate.status).toBe(400);
+    expect(duplicate.body.error).toContain("only one Business Permit");
+
+    const mismatchedForm = methodForm(
+      { activity_type: "direct_acquisition_goods" },
+      files,
+      directAcquisitionTypes,
+    );
+    mismatchedForm.delete("document_types");
+    mismatchedForm.append("document_types", "business_permit");
+    const mismatched = await callPost(mismatchedForm);
+    expect(mismatched.status).toBe(400);
+    expect(mismatched.body.error).toContain("must match the attached files");
+
+    const nonDirect = await callPost(
+      methodForm({ method_description: "Public bidding" }, [files[0]], [
+        "business_permit",
+      ]),
+    );
+    expect(nonDirect.status).toBe(400);
+    expect(nonDirect.body.error).toContain(
+      "only to Direct Acquisition — Purchase of Goods",
+    );
+
+    expect(state.uploads).toHaveLength(0);
+    expect(state.rpcCalls).toHaveLength(0);
+  });
+
+  it("cleans up all three uploaded supplier files when the save fails", async () => {
+    state.rpcError = { message: "PROCUREMENT_METHOD_REQUIRED_DOCUMENTS_MISSING" };
+    const { status, body } = await callPost(
+      methodForm(
+        { activity_type: "direct_acquisition_goods" },
+        directAcquisitionFiles(),
+        directAcquisitionTypes,
+      ),
+    );
+
+    expect(status).toBe(400);
+    expect(body.error).toContain("Business Permit, DTI Registration");
+    expect(body.cleanup).toBe("completed");
+    expect(state.removals).toEqual(
+      state.uploads.map((upload) => upload.path),
+    );
   });
 
   it("records a bidding-linked method with multiple private supporting documents", async () => {
@@ -563,12 +704,20 @@ describe("GET /api/procurement-methods access and display", () => {
       {
         id: "doc-1",
         procurement_method_id: METHOD_ID,
+        procurement_document_type: "business_permit",
         file_name: "first.pdf",
       },
       {
         id: "doc-2",
         procurement_method_id: secondMethodId,
+        procurement_document_type: "business_permit",
         file_name: "second.pdf",
+      },
+      {
+        id: "doc-3",
+        procurement_method_id: METHOD_ID,
+        procurement_document_type: "cor",
+        file_name: "first-cor.pdf",
       },
     ];
 
@@ -578,7 +727,13 @@ describe("GET /api/procurement-methods access and display", () => {
     expect(body.data[0]).toMatchObject({ id: METHOD_ID });
     expect(body.data[0].documents.map((doc: Row) => doc.id)).toEqual([
       "doc-1",
+      "doc-3",
     ]);
+    expect(
+      body.data[0].documents.map(
+        (doc: Row) => doc.procurement_document_type,
+      ),
+    ).toEqual(["business_permit", "cor"]);
     expect(body.data[1]).toMatchObject({ id: secondMethodId });
     expect(body.data[1].documents.map((doc: Row) => doc.id)).toEqual([
       "doc-2",

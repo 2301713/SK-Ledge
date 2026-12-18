@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseProcurementDocumentTypes,
   procurementMethodWriteError,
+  validateProcurementDocumentSet,
   validateProcurementMethodPayload,
 } from "@/lib/procurementMethods";
 
@@ -18,6 +20,7 @@ describe("validateProcurementMethodPayload", () => {
       value: {
         project_id: 7,
         method_description: "Small value procurement",
+        activity_type: null,
         bid_id: null,
         award_id: null,
       },
@@ -36,6 +39,7 @@ describe("validateProcurementMethodPayload", () => {
       value: {
         project_id: 7,
         method_description: "Public bidding",
+        activity_type: null,
         bid_id: BID_ID,
         award_id: AWARD_ID,
       },
@@ -120,6 +124,108 @@ describe("validateProcurementMethodPayload", () => {
         "The procurement method description must not contain control characters.",
     });
   });
+
+  it("accepts only the explicit Direct Acquisition — Purchase of Goods type", () => {
+    expect(
+      validateProcurementMethodPayload({
+        project_id: 7,
+        method_description: "Purchase of goods",
+        activity_type: "direct_acquisition_goods",
+      }),
+    ).toEqual({
+      value: {
+        project_id: 7,
+        method_description: "Purchase of goods",
+        activity_type: "direct_acquisition_goods",
+        bid_id: null,
+        award_id: null,
+      },
+    });
+
+    expect(
+      validateProcurementMethodPayload({
+        project_id: 7,
+        method_description: "Purchase of goods",
+        activity_type: "direct-acquisition-goods",
+      }),
+    ).toEqual({ error: "The procurement activity type is not valid." });
+
+    expect(
+      validateProcurementMethodPayload({
+        project_id: 7,
+        method_description: "Purchase of goods",
+        activity_type: 12,
+      }),
+    ).toEqual({ error: "Procurement activity type must be text." });
+  });
+});
+
+describe("supplier document type validation", () => {
+  it("parses known supplier types and blank generic values", () => {
+    expect(
+      parseProcurementDocumentTypes([
+        "business_permit",
+        " dti_registration ",
+        "cor",
+        "",
+        null,
+      ]),
+    ).toEqual({
+      value: ["business_permit", "dti_registration", "cor", null, null],
+    });
+  });
+
+  it("rejects an invalid supplier document type", () => {
+    const result = parseProcurementDocumentTypes(["philgeps"]);
+    expect(result).toEqual({
+      error:
+        "The supplier document type is not valid. Choose Business Permit, DTI Registration, or Certificate of Registration (COR).",
+    });
+  });
+
+  it("requires all three supplier documents for direct acquisition purchases", () => {
+    expect(
+      validateProcurementDocumentSet("direct_acquisition_goods", [
+        "business_permit",
+        "dti_registration",
+        "cor",
+        null,
+      ]),
+    ).toBeNull();
+
+    expect(
+      validateProcurementDocumentSet("direct_acquisition_goods", [
+        "business_permit",
+        "dti_registration",
+        null,
+      ]),
+    ).toEqual({
+      error:
+        "Attach all required supplier documents for this purchase: Certificate of Registration (COR) missing.",
+    });
+  });
+
+  it("rejects duplicate or non-direct supplier document types", () => {
+    expect(
+      validateProcurementDocumentSet("direct_acquisition_goods", [
+        "business_permit",
+        "business_permit",
+        "dti_registration",
+        "cor",
+      ]),
+    ).toEqual({
+      error: "Attach only one Business Permit file for this purchase.",
+    });
+
+    expect(
+      validateProcurementDocumentSet(null, ["business_permit"]),
+    ).toEqual({
+      error:
+        "Supplier document types apply only to Direct Acquisition — Purchase of Goods.",
+    });
+
+    expect(validateProcurementDocumentSet(null, [null, null])).toBeNull();
+  });
 });
 
 describe("procurementMethodWriteError", () => {
@@ -151,6 +257,26 @@ describe("procurementMethodWriteError", () => {
       error:
         "Forbidden. Only an approved SK Chairperson may record a procurement method.",
       status: 403,
+    });
+
+    expect(
+      procurementMethodWriteError({
+        message: "PROCUREMENT_METHOD_REQUIRED_DOCUMENTS_MISSING",
+      }),
+    ).toEqual({
+      error:
+        "Attach the Business Permit, DTI Registration, and Certificate of Registration (COR) for this purchase.",
+      status: 400,
+    });
+
+    expect(
+      procurementMethodWriteError({
+        message: "PROCUREMENT_METHOD_SUPPLIER_DOCUMENTS_NOT_ALLOWED",
+      }),
+    ).toEqual({
+      error:
+        "Supplier document types apply only to Direct Acquisition — Purchase of Goods.",
+      status: 400,
     });
   });
 
