@@ -154,10 +154,10 @@ describe("procurementMethodWriteError", () => {
     });
   });
 
-  it("maps duplicate and generic database errors", () => {
+  it("maps conflict and generic database errors", () => {
     expect(procurementMethodWriteError({ code: "23505" })).toEqual({
       error:
-        "A procurement method was already recorded for this project. Existing records cannot be replaced.",
+        "A conflicting procurement record blocked the save. Existing records were not changed; try again.",
       status: 409,
     });
 

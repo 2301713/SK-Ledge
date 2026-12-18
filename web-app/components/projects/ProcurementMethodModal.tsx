@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileText, Loader2, X } from "lucide-react";
+import { FileText, Loader2, Plus, X } from "lucide-react";
 import Select from "@/components/ui/Select";
 
 interface ProcurementProject {
@@ -88,14 +88,16 @@ export default function ProcurementMethodModal({
 }: ProcurementMethodModalProps) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [method, setMethod] = useState<MethodRecord | null>(null);
+  const [records, setRecords] = useState<MethodRecord[]>([]);
   const [bids, setBids] = useState<BidOption[]>([]);
   const [awards, setAwards] = useState<AwardOption[]>([]);
 
+  const [showForm, setShowForm] = useState(false);
   const [description, setDescription] = useState("");
   const [bidId, setBidId] = useState("");
   const [awardId, setAwardId] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -117,19 +119,31 @@ export default function ProcurementMethodModal({
           throw new Error(await readError(response));
         }
         const body = (await response.json()) as {
-          data?: MethodRecord | null;
+          data?: MethodRecord[] | MethodRecord | null;
           options?: { bids?: BidOption[]; awards?: AwardOption[] };
         };
         if (!active) return;
-        setMethod(body.data ?? null);
+        const loadedRecords = Array.isArray(body.data)
+          ? body.data
+          : body.data
+            ? [body.data]
+            : [];
+        setRecords(loadedRecords);
         setBids(body.options?.bids ?? []);
         setAwards(body.options?.awards ?? []);
+        if (
+          roleType === "SK_Chairperson" &&
+          (approvalStatus ?? "").toLowerCase() === "approved" &&
+          loadedRecords.length === 0
+        ) {
+          setShowForm(true);
+        }
       } catch (err) {
         if (!active) return;
         setLoadError(
           err instanceof Error
             ? err.message
-            : "Failed to load the procurement method.",
+            : "Failed to load the procurement records.",
         );
       } finally {
         if (active) setLoading(false);
@@ -139,7 +153,7 @@ export default function ProcurementMethodModal({
     return () => {
       active = false;
     };
-  }, [project.id]);
+  }, [project.id, roleType, approvalStatus]);
 
   const validateDescription = (value: string): string | null => {
     const trimmed = value.trim();
@@ -185,25 +199,35 @@ export default function ProcurementMethodModal({
       }
 
       const body = (await response.json()) as { data?: MethodRecord };
-      setMethod(body.data ?? null);
+      if (!body.data) {
+        throw new Error("The saved procurement record was not returned.");
+      }
+      setRecords((current) => [...current, body.data as MethodRecord]);
+      setDescription("");
+      setBidId("");
+      setAwardId("");
       setFiles([]);
+      setFileInputKey((current) => current + 1);
+      setShowForm(false);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Could not record the procurement method.",
+          : "Could not record the procurement activity.",
       );
     } finally {
       setBusy(false);
     }
   };
 
-  const linkedBid = method?.bid_id
-    ? bids.find((bid) => bid.id === method.bid_id) ?? null
-    : null;
-  const linkedAward = method?.award_id
-    ? awards.find((award) => award.id === method.award_id) ?? null
-    : null;
+  const findBid = (record: MethodRecord) =>
+    record.bid_id
+      ? bids.find((bid) => bid.id === record.bid_id) ?? null
+      : null;
+  const findAward = (record: MethodRecord) =>
+    record.award_id
+      ? awards.find((award) => award.id === record.award_id) ?? null
+      : null;
 
   return (
     <div
@@ -220,7 +244,7 @@ export default function ProcurementMethodModal({
         <header className="flex items-start justify-between gap-4 border-b border-border bg-secondary/30 px-6 py-5">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-secondary-foreground">
-              Procurement Method
+              Procurement Activities
             </p>
             <h2
               id="procurement-method-title"
@@ -232,7 +256,7 @@ export default function ProcurementMethodModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close procurement method dialog"
+            aria-label="Close procurement records dialog"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-white text-secondary-foreground transition hover:bg-secondary"
           >
             <X size={18} />
@@ -243,7 +267,7 @@ export default function ProcurementMethodModal({
           {loading ? (
             <p className="flex items-center gap-2 text-sm text-secondary-foreground">
               <Loader2 size={16} className="animate-spin" />
-              Loading procurement method...
+              Loading procurement records...
             </p>
           ) : loadError ? (
             <p
@@ -252,228 +276,289 @@ export default function ProcurementMethodModal({
             >
               {loadError}
             </p>
-          ) : method ? (
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-border bg-secondary/30 p-4">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                  Recorded Method
-                </p>
-                <p className="mt-1 whitespace-pre-wrap break-words text-sm font-semibold text-primary-foreground">
-                  {method.method_description}
-                </p>
-                <p className="mt-3 text-[11px] text-secondary-foreground">
-                  Recorded {formatDate(method.recorded_at)}. This record stores
-                  what the user entered. It does not prove legal compliance.
-                </p>
-              </div>
-
-              <div className="space-y-1 text-xs text-secondary-foreground">
-                <p>
-                  <span className="font-bold text-primary-foreground">
-                    Linked bid:
-                  </span>{" "}
-                  {method.bid_id
-                    ? linkedBid
-                      ? `${linkedBid.vendor_name || "Vendor"} (${linkedBid.status || "bid"})`
-                      : "Linked bid record"
-                    : "None"}
-                </p>
-                <p>
-                  <span className="font-bold text-primary-foreground">
-                    Linked award:
-                  </span>{" "}
-                  {method.award_id
-                    ? linkedAward
-                      ? linkedAward.blockchain_tx_hash || linkedAward.purpose || "Award record"
-                      : "Linked award record"
-                    : "None"}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                  Supporting Documents
-                </p>
-                {(method.documents ?? []).length === 0 ? (
-                  <p className="mt-1 text-xs text-secondary-foreground">
-                    No supporting documents were attached.
-                  </p>
-                ) : (
-                  <ul className="mt-2 space-y-2">
-                    {(method.documents ?? []).map((document) => (
-                      <li
-                        key={document.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3 text-xs"
+          ) : (
+            <>
+              {records.length > 0 && (
+                <div className="space-y-3">
+                  {records.map((record, index) => {
+                    const linkedBid = findBid(record);
+                    const linkedAward = findAward(record);
+                    return (
+                      <article
+                        key={record.id}
+                        className="space-y-3 rounded-2xl border border-border bg-secondary/30 p-4"
                       >
-                        <span className="flex min-w-0 items-center gap-2 font-semibold text-primary-foreground">
-                          <FileText size={14} className="shrink-0" />
-                          <span className="break-words">
-                            {document.file_name || "Supporting document"}
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                            Procurement Record {index + 1}
+                          </p>
+                          <span className="text-[11px] text-secondary-foreground">
+                            Recorded {formatDate(record.recorded_at)}
                           </span>
-                        </span>
-                        <span className="flex items-center gap-3 text-secondary-foreground">
-                          {formatFileSize(document.size_bytes)}
-                          <a
-                            href={`/api/documents/${document.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-bold text-primary hover:underline"
-                          >
-                            Open
-                          </a>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-          ) : canRecord ? (
-            <form onSubmit={handleSubmit} noValidate className="space-y-4">
-              <p className="rounded-2xl border border-primary/15 bg-primary/[0.04] p-3 text-xs leading-relaxed text-secondary-foreground">
-                Recording a procurement method is optional and is not required
-                for every project. Use the official wording from your SK
-                records. Supporting documents are optional.
-              </p>
+                        </div>
+                        <p className="whitespace-pre-wrap break-words text-sm font-semibold text-primary-foreground">
+                          {record.method_description}
+                        </p>
+                        <div className="space-y-1 text-xs text-secondary-foreground">
+                          <p>
+                            <span className="font-bold text-primary-foreground">
+                              Linked bid:
+                            </span>{" "}
+                            {record.bid_id
+                              ? linkedBid
+                                ? `${linkedBid.vendor_name || "Vendor"} (${linkedBid.status || "bid"})`
+                                : "Linked bid record"
+                              : "None"}
+                          </p>
+                          <p>
+                            <span className="font-bold text-primary-foreground">
+                              Linked award:
+                            </span>{" "}
+                            {record.award_id
+                              ? linkedAward
+                                ? linkedAward.blockchain_tx_hash ||
+                                  linkedAward.purpose ||
+                                  "Award record"
+                                : "Linked award record"
+                              : "None"}
+                          </p>
+                        </div>
 
-              <div className="space-y-1">
-                <label
-                  htmlFor="procurement-method-description"
-                  className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
-                >
-                  Procurement Method / Description
-                </label>
-                <textarea
-                  id="procurement-method-description"
-                  rows={3}
-                  value={description}
-                  onChange={(event) => {
-                    setDescription(event.target.value);
-                    if (descriptionError) setDescriptionError(null);
-                  }}
-                  aria-invalid={descriptionError ? "true" : undefined}
-                  aria-describedby={
-                    descriptionError ? "procurement-method-description-error" : undefined
-                  }
-                  className={`${inputClass} resize-none ${
-                    descriptionError
-                      ? "border-danger focus:border-danger focus:ring-danger/20"
-                      : ""
-                  }`}
-                  placeholder="Enter the procurement method used, as written in the SK records"
-                />
-                <div className="flex items-start justify-between gap-2">
-                  {descriptionError ? (
-                    <p
-                      id="procurement-method-description-error"
-                      role="alert"
-                      className="text-xs font-semibold text-danger"
-                    >
-                      {descriptionError}
-                    </p>
-                  ) : (
-                    <span />
-                  )}
-                  <span
-                    className={`shrink-0 text-[11px] ${
-                      description.trim().length > 1000
-                        ? "font-bold text-danger"
-                        : "text-secondary-foreground"
-                    }`}
-                  >
-                    {description.trim().length}/1000
-                  </span>
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                            Supporting Documents
+                          </p>
+                          {(record.documents ?? []).length === 0 ? (
+                            <p className="mt-1 text-xs text-secondary-foreground">
+                              No supporting documents were attached.
+                            </p>
+                          ) : (
+                            <ul className="mt-2 space-y-2">
+                              {(record.documents ?? []).map((document) => (
+                                <li
+                                  key={document.id}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-white p-3 text-xs"
+                                >
+                                  <span className="flex min-w-0 items-center gap-2 font-semibold text-primary-foreground">
+                                    <FileText size={14} className="shrink-0" />
+                                    <span className="break-words">
+                                      {document.file_name ||
+                                        "Supporting document"}
+                                    </span>
+                                  </span>
+                                  <span className="flex items-center gap-3 text-secondary-foreground">
+                                    {formatFileSize(document.size_bytes)}
+                                    <a
+                                      href={`/api/documents/${document.id}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="font-bold text-primary hover:underline"
+                                    >
+                                      Open
+                                    </a>
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
-              </div>
+              )}
 
-              <label className="block space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                  Linked Bid (optional)
-                </span>
-                <Select value={bidId} onChange={setBidId}>
-                  <option value="">No linked bid</option>
-                  {bids.map((bid) => (
-                    <option key={bid.id} value={bid.id}>
-                      {bid.vendor_name || "Vendor"} —{" "}
-                      {bid.amount_php != null
-                        ? `₱${Number(bid.amount_php).toLocaleString("en-PH", {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}`
-                        : "No amount"}{" "}
-                      ({bid.status || "pending"})
-                    </option>
-                  ))}
-                </Select>
-              </label>
-
-              <label className="block space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                  Linked Award (optional)
-                </span>
-                <Select value={awardId} onChange={setAwardId}>
-                  <option value="">No linked award</option>
-                  {awards.map((award) => (
-                    <option key={award.id} value={award.id}>
-                      {award.blockchain_tx_hash
-                        ? `${award.blockchain_tx_hash.slice(0, 12)}...`
-                        : award.purpose || "Award record"}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-
-              <label className="block space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                  Supporting Documents (optional)
-                </span>
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*,.pdf"
-                  onChange={(event) =>
-                    setFiles(Array.from(event.target.files ?? []))
-                  }
-                  className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs"
-                />
-                <span className="mt-1 block text-[11px] text-secondary-foreground">
-                  JPG, PNG, WebP, or PDF. Up to 10 MB each. Files stay private
-                  and are available through authorized access only.
-                </span>
-              </label>
-
-              {error && (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs font-semibold text-danger"
-                >
-                  {error}
+              {records.length === 0 && !showForm && (
+                <p className="text-sm text-secondary-foreground">
+                  No procurement activity has been recorded for this project.
+                  {canRecord
+                    ? " You can add one now."
+                    : " Only an approved SK Chairperson can record it."}
                 </p>
               )}
 
-              <div className="flex flex-wrap justify-end gap-2">
+              {records.length > 0 && (
+                <p className="text-[11px] text-secondary-foreground">
+                  Each record stores what the user entered. A saved method, bid,
+                  award, or file fingerprint does not prove legal compliance.
+                </p>
+              )}
+
+              {canRecord && !showForm && (
                 <button
                   type="button"
-                  onClick={onClose}
-                  className="rounded-xl border border-border px-4 py-2.5 text-xs font-bold text-primary-foreground transition hover:bg-secondary"
+                  onClick={() => {
+                    setError(null);
+                    setShowForm(true);
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-primary transition hover:bg-primary hover:text-white"
                 >
-                  Cancel
+                  <Plus size={14} />
+                  {records.length > 0
+                    ? "Add Another Procurement Record"
+                    : "Record Procurement Activity"}
                 </button>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-primary/90 disabled:opacity-50"
-                >
-                  {busy && <Loader2 size={14} className="animate-spin" />}
-                  Save Procurement Method
-                </button>
-              </div>
-            </form>
-          ) : (
-            <p className="text-sm text-secondary-foreground">
-              No procurement method has been recorded for this project. Only an
-              approved SK Chairperson can record it.
-            </p>
+              )}
+
+              {showForm && canRecord && (
+                <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                  <p className="rounded-2xl border border-primary/15 bg-primary/[0.04] p-3 text-xs leading-relaxed text-secondary-foreground">
+                    Record a separate entry for each purchase or procurement
+                    activity. This is optional and is not required for every
+                    project. Use the official wording from your SK records.
+                    Supporting documents are optional and stay with this
+                    record.
+                  </p>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="procurement-method-description"
+                      className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
+                    >
+                      Procurement Method / Description
+                    </label>
+                    <textarea
+                      id="procurement-method-description"
+                      rows={3}
+                      value={description}
+                      onChange={(event) => {
+                        setDescription(event.target.value);
+                        if (descriptionError) setDescriptionError(null);
+                      }}
+                      aria-invalid={descriptionError ? "true" : undefined}
+                      aria-describedby={
+                        descriptionError
+                          ? "procurement-method-description-error"
+                          : undefined
+                      }
+                      className={`${inputClass} resize-none ${
+                        descriptionError
+                          ? "border-danger focus:border-danger focus:ring-danger/20"
+                          : ""
+                      }`}
+                      placeholder="Enter the procurement method used, as written in the SK records"
+                    />
+                    <div className="flex items-start justify-between gap-2">
+                      {descriptionError ? (
+                        <p
+                          id="procurement-method-description-error"
+                          role="alert"
+                          className="text-xs font-semibold text-danger"
+                        >
+                          {descriptionError}
+                        </p>
+                      ) : (
+                        <span />
+                      )}
+                      <span
+                        className={`shrink-0 text-[11px] ${
+                          description.trim().length > 1000
+                            ? "font-bold text-danger"
+                            : "text-secondary-foreground"
+                        }`}
+                      >
+                        {description.trim().length}/1000
+                      </span>
+                    </div>
+                  </div>
+
+                  <label className="block space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                      Linked Bid (optional)
+                    </span>
+                    <Select value={bidId} onChange={setBidId}>
+                      <option value="">No linked bid</option>
+                      {bids.map((bid) => (
+                        <option key={bid.id} value={bid.id}>
+                          {bid.vendor_name || "Vendor"} —{" "}
+                          {bid.amount_php != null
+                            ? `₱${Number(bid.amount_php).toLocaleString(
+                                "en-PH",
+                                {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                },
+                              )}`
+                            : "No amount"}{" "}
+                          ({bid.status || "pending"})
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                      Linked Award (optional)
+                    </span>
+                    <Select value={awardId} onChange={setAwardId}>
+                      <option value="">No linked award</option>
+                      {awards.map((award) => (
+                        <option key={award.id} value={award.id}>
+                          {award.blockchain_tx_hash
+                            ? `${award.blockchain_tx_hash.slice(0, 12)}...`
+                            : award.purpose || "Award record"}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                      Supporting Documents (optional)
+                    </span>
+                    <input
+                      key={fileInputKey}
+                      type="file"
+                      multiple
+                      accept="image/*,.pdf"
+                      onChange={(event) =>
+                        setFiles(Array.from(event.target.files ?? []))
+                      }
+                      className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs"
+                    />
+                    <span className="mt-1 block text-[11px] text-secondary-foreground">
+                      JPG, PNG, WebP, or PDF. Up to 10 MB each. Files stay
+                      private, attach to this record only, and are available
+                      through authorized access only.
+                    </span>
+                  </label>
+
+                  {error && (
+                    <p
+                      role="alert"
+                      className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs font-semibold text-danger"
+                    >
+                      {error}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        if (records.length > 0) {
+                          setShowForm(false);
+                        } else {
+                          onClose();
+                        }
+                      }}
+                      className="rounded-xl border border-border px-4 py-2.5 text-xs font-bold text-primary-foreground transition hover:bg-secondary"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-primary/90 disabled:opacity-50"
+                    >
+                      {busy && <Loader2 size={14} className="animate-spin" />}
+                      Save Procurement Record
+                    </button>
+                  </div>
+                </form>
+              )}
+            </>
           )}
         </div>
       </div>

@@ -718,7 +718,7 @@ export default function ProjectsPage() {
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-center text-sm font-bold text-primary-foreground transition-all hover:bg-secondary sm:w-auto"
                 >
                   <BookOpen className="h-4 w-4" />
-                  Procurement Method
+                  Procurement Activities
                 </button>
 
                 {(project.status === PROJECT_STATUS.approved ||

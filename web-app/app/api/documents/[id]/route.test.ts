@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   receivedFundError: null as { code?: string } | null,
   procurementMethod: null as Record<string, unknown> | null,
   procurementMethodError: null as { code?: string } | null,
+  procurementMethodLookups: [] as string[],
   abyipPpa: null as Record<string, unknown> | null,
   abyipPpaError: null as { code?: string } | null,
   allocation: null as Record<string, unknown> | null,
@@ -67,6 +68,9 @@ vi.mock("@supabase/supabase-js", () => {
         };
       }
       if (table === "procurement_methods") {
+        if (filters.id !== undefined) {
+          mocks.procurementMethodLookups.push(String(filters.id));
+        }
         return {
           data: mocks.procurementMethod,
           error: mocks.procurementMethodError,
@@ -226,6 +230,7 @@ beforeEach(() => {
   mocks.receivedFundError = null;
   mocks.procurementMethod = null;
   mocks.procurementMethodError = null;
+  mocks.procurementMethodLookups = [];
   mocks.abyipPpa = null;
   mocks.abyipPpaError = null;
   mocks.allocation = null;
@@ -461,6 +466,22 @@ describe("GET /api/documents/[id] procurement document access", () => {
       expect(mocks.signedUrlRequests).toHaveLength(0);
     },
   );
+
+  it("checks the owner of the document's own procurement record", async () => {
+    mocks.document = {
+      ...(mocks.document ?? {}),
+      procurement_method_id: "method-2",
+    };
+    mocks.procurementMethod = {
+      id: "method-2",
+      barangay: "Adia, Agoncillo",
+    };
+
+    const { status } = await callGet();
+
+    expect(status).toBe(307);
+    expect(mocks.procurementMethodLookups).toEqual(["method-2"]);
+  });
 
   it("returns 500 when the procurement-method owner lookup fails", async () => {
     mocks.procurementMethodError = { code: "XX000" };

@@ -126,27 +126,32 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const { data: method, error: methodError } = await admin
+    const { data: methodRows, error: methodError } = await admin
       .from("procurement_methods")
       .select("*")
       .eq("project_id", projectId)
-      .maybeSingle();
+      .order("recorded_at", { ascending: true });
 
     if (methodError) {
-      console.error("Failed to load procurement method.", {
+      console.error("Failed to load procurement methods.", {
         code: methodError.code,
       });
-      return errorResponse("Failed to load the procurement method record.", 500);
+      return errorResponse("Failed to load the procurement method records.", 500);
     }
 
+    const methods = methodRows ?? [];
+    const methodIds = methods
+      .map((method) => String(method.id ?? ""))
+      .filter((id) => id.length > 0);
+
     let documents: Record<string, unknown>[] = [];
-    if (method) {
+    if (methodIds.length > 0) {
       const { data: documentRows, error: documentError } = await admin
         .from("documents")
         .select(
           "id, procurement_method_id, file_name, mime_type, size_bytes, sha256, created_at",
         )
-        .eq("procurement_method_id", method.id);
+        .in("procurement_method_id", methodIds);
 
       if (documentError) {
         console.error("Failed to load procurement supporting documents.", {
@@ -159,6 +164,14 @@ export async function GET(req: NextRequest) {
       }
       documents = documentRows ?? [];
     }
+
+    const records = methods.map((method) => ({
+      ...method,
+      documents: documents.filter(
+        (document) =>
+          String(document.procurement_method_id) === String(method.id),
+      ),
+    }));
 
     const [bidsResult, awardsResult] = await Promise.all([
       admin
@@ -183,12 +196,7 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({
-      data: method
-        ? {
-            ...method,
-            documents,
-          }
-        : null,
+      data: records,
       options: {
         bids: bidsResult.data ?? [],
         awards: awardsResult.data ?? [],
@@ -286,25 +294,6 @@ export async function POST(req: NextRequest) {
           400,
         );
       }
-    }
-
-    const { data: existing, error: existingError } = await admin
-      .from("procurement_methods")
-      .select("id")
-      .eq("project_id", method.project_id)
-      .maybeSingle();
-
-    if (existingError) {
-      console.error("Failed to check for an existing procurement method.", {
-        code: existingError.code,
-      });
-      return errorResponse("Failed to check for an existing record.", 500);
-    }
-    if (existing) {
-      return errorResponse(
-        "A procurement method was already recorded for this project. Existing records cannot be replaced.",
-        409,
-      );
     }
 
     const incoming = formData

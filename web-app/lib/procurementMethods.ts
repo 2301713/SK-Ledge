@@ -186,7 +186,7 @@ export function procurementMethodWriteError(error: {
   if (error.code === "23505") {
     return {
       error:
-        "A procurement method was already recorded for this project. Existing records cannot be replaced.",
+        "A conflicting procurement record blocked the save. Existing records were not changed; try again.",
       status: 409,
     };
   }

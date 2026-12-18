@@ -48,8 +48,10 @@ vi.mock("@supabase/supabase-js", () => {
         return { data: null, error: state.dbErrors[table] };
       }
       const rows = rowsFor().filter((row) =>
-        Object.entries(filters).every(
-          ([key, value]) => String(row[key]) === String(value),
+        Object.entries(filters).every(([key, value]) =>
+          Array.isArray(value)
+            ? value.some((item) => String(row[key]) === String(item))
+            : String(row[key]) === String(value),
         ),
       );
       return { data: rows, error: null };
@@ -59,6 +61,10 @@ vi.mock("@supabase/supabase-js", () => {
       select: () => builder,
       eq: (column: string, value: unknown) => {
         filters[column] = value;
+        return builder;
+      },
+      in: (column: string, values: unknown[]) => {
+        filters[column] = values;
         return builder;
       },
       order: () => builder,
@@ -349,12 +355,18 @@ describe("POST /api/procurement-methods validation and links", () => {
     expect(wrongAward.body.error).toContain("does not belong to this project");
   });
 
-  it("rejects a duplicate procurement method for the same project", async () => {
-    state.methods = [{ id: METHOD_ID, project_id: 7 }];
-    const { status, body } = await callPost(methodForm());
-    expect(status).toBe(409);
-    expect(body.error).toContain("already recorded");
-    expect(state.rpcCalls).toHaveLength(0);
+  it("adds a second separate record for a project that already has one", async () => {
+    state.methods = [
+      { id: METHOD_ID, project_id: 7, method_description: "First method" },
+    ];
+    const { status, body } = await callPost(
+      methodForm({ method_description: "Second method" }),
+    );
+    expect(status).toBe(201);
+    expect(body.data.method_description).toBe("Second method");
+    expect(state.rpcCalls).toHaveLength(1);
+    expect(state.rpcCalls[0].name).toBe("record_procurement_method");
+    expect(state.methods).toHaveLength(1);
   });
 });
 
@@ -437,12 +449,12 @@ describe("POST /api/procurement-methods recording and documents", () => {
   });
 
   it("removes uploaded files and returns a clear error when the save fails", async () => {
-    state.rpcError = { code: "23505" };
+    state.rpcError = { code: "XX000" };
     const { status, body } = await callPost(
       methodForm({}, [docFile()]),
     );
-    expect(status).toBe(409);
-    expect(body.error).toContain("already recorded");
+    expect(status).toBe(500);
+    expect(body.error).toContain("Failed to save");
     expect(body.cleanup).toBe("completed");
     expect(state.removals).toEqual([state.uploads[0].path]);
   });
@@ -517,21 +529,66 @@ describe("GET /api/procurement-methods access and display", () => {
 
     const { status, body } = await callGet();
     expect(status).toBe(200);
-    expect(body.data).toMatchObject({
+    expect(body.data).toHaveLength(1);
+    expect(body.data[0]).toMatchObject({
       id: METHOD_ID,
       method_description: "Public bidding",
       bid_id: BID_ID,
       award_id: AWARD_ID,
     });
-    expect(body.data.documents).toHaveLength(1);
+    expect(body.data[0].documents).toHaveLength(1);
     expect(body.options.bids).toHaveLength(1);
     expect(body.options.awards).toHaveLength(1);
   });
 
-  it("returns null data when no method is recorded and validates project references", async () => {
+  it("returns multiple records for a project with each record's own documents", async () => {
+    const secondMethodId = "55555555-5555-4555-8555-555555555555";
+    state.methods = [
+      {
+        id: METHOD_ID,
+        project_id: 7,
+        barangay: "Adia",
+        method_description: "Small value procurement",
+        recorded_at: "2026-12-16T09:00:00.000Z",
+      },
+      {
+        id: secondMethodId,
+        project_id: 7,
+        barangay: "Adia",
+        method_description: "Direct contracting",
+        recorded_at: "2026-12-17T09:00:00.000Z",
+      },
+    ];
+    state.documents = [
+      {
+        id: "doc-1",
+        procurement_method_id: METHOD_ID,
+        file_name: "first.pdf",
+      },
+      {
+        id: "doc-2",
+        procurement_method_id: secondMethodId,
+        file_name: "second.pdf",
+      },
+    ];
+
+    const { status, body } = await callGet();
+    expect(status).toBe(200);
+    expect(body.data).toHaveLength(2);
+    expect(body.data[0]).toMatchObject({ id: METHOD_ID });
+    expect(body.data[0].documents.map((doc: Row) => doc.id)).toEqual([
+      "doc-1",
+    ]);
+    expect(body.data[1]).toMatchObject({ id: secondMethodId });
+    expect(body.data[1].documents.map((doc: Row) => doc.id)).toEqual([
+      "doc-2",
+    ]);
+  });
+
+  it("returns an empty list when no method is recorded and validates project references", async () => {
     const none = await callGet();
     expect(none.status).toBe(200);
-    expect(none.body.data).toBeNull();
+    expect(none.body.data).toEqual([]);
 
     const invalid = await callGet("abc");
     expect(invalid.status).toBe(400);
