@@ -85,39 +85,43 @@ export default function SKUploadPage() {
   const loadVaultDocuments = useCallback(
     async (userId: string, page: number = 1) => {
       const requestId = ++vaultRequestId.current;
-      const from = (page - 1) * VAULT_PAGE_SIZE;
-      const to = from + VAULT_PAGE_SIZE - 1;
+      let targetPage = page;
       setIsLoadingDocuments(true);
 
       try {
-        const { data, count, error } = await supabase
-          .from("documents")
-          .select(
-            "id, file_name, document_kind, size_bytes, sha256, created_at",
-            { count: "exact" },
-          )
-          .eq("uploaded_by", userId)
-          .order("created_at", { ascending: false })
-          .range(from, to);
+        while (true) {
+          const from = (targetPage - 1) * VAULT_PAGE_SIZE;
+          const to = from + VAULT_PAGE_SIZE - 1;
+          const { data, count, error } = await supabase
+            .from("documents")
+            .select(
+              "id, file_name, document_kind, size_bytes, sha256, created_at",
+              { count: "exact" },
+            )
+            .eq("uploaded_by", userId)
+            .order("created_at", { ascending: false })
+            .range(from, to);
 
-        if (error) {
-          throw new Error(error.message);
-        }
+          if (error) {
+            throw new Error(error.message);
+          }
 
-        if (requestId !== vaultRequestId.current) return;
+          if (requestId !== vaultRequestId.current) return;
 
-        const total = count ?? 0;
-        const totalPages = Math.max(1, Math.ceil(total / VAULT_PAGE_SIZE));
+          const total = count ?? 0;
+          const totalPages = Math.max(1, Math.ceil(total / VAULT_PAGE_SIZE));
 
-        // Step back if the current page no longer has rows.
-        if (page > totalPages) {
-          void loadVaultDocuments(userId, totalPages);
+          // Step back if the current page no longer has rows.
+          if (targetPage > totalPages) {
+            targetPage = totalPages;
+            continue;
+          }
+
+          setVaultDocuments((data ?? []) as VaultDocument[]);
+          setVaultTotal(total);
+          setVaultPage(targetPage);
           return;
         }
-
-        setVaultDocuments((data ?? []) as VaultDocument[]);
-        setVaultTotal(total);
-        setVaultPage(page);
       } catch (err) {
         console.error("Failed to load vault documents:", err);
       } finally {

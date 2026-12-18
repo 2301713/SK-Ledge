@@ -93,49 +93,55 @@ export default function DisbursementsPage() {
   const detailsAuditId = detailsExpense?.audit?.id ?? null;
 
   useEffect(() => {
-    if (!detailsAuditId) {
-      setDetailAuditDocuments([]);
-      setDetailAuditDocumentsError(null);
-      setIsLoadingDetailAuditDocuments(false);
-      return;
-    }
-
     let active = true;
-    setIsLoadingDetailAuditDocuments(true);
-    setDetailAuditDocumentsError(null);
 
-    const loadDetailAuditDocuments = async () => {
-      try {
-        const response = await fetch(
+    Promise.resolve()
+      .then(() => {
+        if (!detailsAuditId) {
+          setDetailAuditDocuments([]);
+          setDetailAuditDocumentsError(null);
+          setIsLoadingDetailAuditDocuments(false);
+          return null;
+        }
+
+        setIsLoadingDetailAuditDocuments(true);
+        setDetailAuditDocumentsError(null);
+        return fetch(
           `/api/audits?review_id=${encodeURIComponent(detailsAuditId)}`,
         );
+      })
+      .then(async (response) => {
+        if (!response) return null;
         const body = (await response.json().catch(() => null)) as {
           data?: { documents?: AuditReviewDocument[] };
           error?: string;
         } | null;
 
-        if (!active) return;
+        if (!active) return null;
         if (!response.ok) {
           throw new Error(
             body?.error || "Failed to load audit review documents.",
           );
         }
-        setDetailAuditDocuments(body?.data?.documents ?? []);
-      } catch (err) {
-        if (active) {
-          setDetailAuditDocuments([]);
-          setDetailAuditDocumentsError(
-            err instanceof Error
-              ? err.message
-              : "Failed to load audit review documents.",
-          );
-        }
-      } finally {
+        return body;
+      })
+      .then((body) => {
+        if (!active || !body) return;
+        setDetailAuditDocuments(body.data?.documents ?? []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setDetailAuditDocuments([]);
+        setDetailAuditDocumentsError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load audit review documents.",
+        );
+      })
+      .finally(() => {
         if (active) setIsLoadingDetailAuditDocuments(false);
-      }
-    };
+      });
 
-    void loadDetailAuditDocuments();
     return () => {
       active = false;
     };

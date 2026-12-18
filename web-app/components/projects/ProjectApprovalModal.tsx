@@ -162,7 +162,7 @@ export default function ProjectApprovalModal({
   const [resolutionFile, setResolutionFile] = useState<File | null>(null);
   const [deadline, setDeadline] = useState("");
   const [decision, setDecision] = useState<ProjectDecision | null>(null);
-  const [decisionLoading, setDecisionLoading] = useState(false);
+  const [decisionLoading, setDecisionLoading] = useState(isChairperson);
   const [busy, setBusy] = useState<"save" | "publish" | "close" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -173,7 +173,6 @@ export default function ProjectApprovalModal({
     if (!isChairperson) return;
 
     let active = true;
-    setDecisionLoading(true);
 
     void fetch(`/api/projects/${project.id}/approval`, { method: "GET" })
       .then(async (response) => {

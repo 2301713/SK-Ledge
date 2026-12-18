@@ -15,7 +15,6 @@ import {
   type RecordType,
 } from "@/lib/records";
 import {
-  GENERATED_REPORT_DOCUMENT_KIND,
   hasPdfSignature,
   isRealIsoDate,
   isReportKind,

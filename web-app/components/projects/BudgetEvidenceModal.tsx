@@ -75,35 +75,40 @@ export default function BudgetEvidenceModal({
       (parentType === "allocation" && roleType === "SK_Treasurer"));
 
   const loadDocuments = useCallback(
-    async (active: () => boolean) => {
-      try {
-        const params = new URLSearchParams({
-          parent_type: parentType,
-          parent_id: parentId,
+    (active: () => boolean) => {
+      const params = new URLSearchParams({
+        parent_type: parentType,
+        parent_id: parentId,
+      });
+
+      return fetch(`/api/budget-evidence?${params}`, {
+        method: "GET",
+        cache: "no-store",
+      })
+        .then(async (response) => {
+          if (!response.ok) {
+            throw new Error(await readError(response));
+          }
+          return (await response.json()) as {
+            data?: { documents?: EvidenceDocument[] };
+          };
+        })
+        .then((body) => {
+          if (!active()) return;
+          setDocuments(body.data?.documents ?? []);
+          setLoadError(null);
+        })
+        .catch((err) => {
+          if (!active()) return;
+          setLoadError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load the supporting documents.",
+          );
+        })
+        .finally(() => {
+          if (active()) setLoading(false);
         });
-        const response = await fetch(`/api/budget-evidence?${params}`, {
-          method: "GET",
-          cache: "no-store",
-        });
-        if (!response.ok) {
-          throw new Error(await readError(response));
-        }
-        const body = (await response.json()) as {
-          data?: { documents?: EvidenceDocument[] };
-        };
-        if (!active()) return;
-        setDocuments(body.data?.documents ?? []);
-        setLoadError(null);
-      } catch (err) {
-        if (!active()) return;
-        setLoadError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load the supporting documents.",
-        );
-      } finally {
-        if (active()) setLoading(false);
-      }
     },
     [parentId, parentType],
   );

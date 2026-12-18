@@ -182,9 +182,6 @@ export async function POST(req: NextRequest) {
       purpose,
       project_id,
       category,
-      expense_date,
-      payment_date,
-      payment_reference,
     } = payload;
 
     if (!isRecordType(type)) {

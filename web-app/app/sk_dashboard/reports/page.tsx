@@ -266,41 +266,50 @@ export default function ReportsPage() {
     fetchUserProfile();
   }, [router]);
 
-  const loadArchivedReports = async (filters = archiveFilters) => {
-    setIsLoadingArchived(true);
-    setArchiveError(null);
+  const loadArchivedReports = (filters = archiveFilters) => {
+    return Promise.resolve()
+      .then(() => {
+        setIsLoadingArchived(true);
+        setArchiveError(null);
+      })
+      .then(() => {
+        const params = new URLSearchParams();
+        if (filters.reportKind) params.set("report_kind", filters.reportKind);
+        if (filters.periodStart) params.set("period_start", filters.periodStart);
+        if (filters.periodEnd) params.set("period_end", filters.periodEnd);
+        const query = params.toString();
 
-    try {
-      const params = new URLSearchParams();
-      if (filters.reportKind) params.set("report_kind", filters.reportKind);
-      if (filters.periodStart) params.set("period_start", filters.periodStart);
-      if (filters.periodEnd) params.set("period_end", filters.periodEnd);
-      const query = params.toString();
+        return fetch(
+          `/api/report-archives${query ? `?${query}` : ""}`,
+          { cache: "no-store", credentials: "same-origin" },
+        );
+      })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as {
+          data?: ArchivedReport[];
+          error?: string;
+        } | null;
 
-      const response = await fetch(
-        `/api/report-archives${query ? `?${query}` : ""}`,
-        { cache: "no-store", credentials: "same-origin" },
-      );
-      const body = (await response.json().catch(() => null)) as {
-        data?: ArchivedReport[];
-        error?: string;
-      } | null;
+        if (!response.ok) {
+          throw new Error(body?.error || "Failed to load archived reports.");
+        }
 
-      if (!response.ok) {
-        throw new Error(body?.error || "Failed to load archived reports.");
-      }
-
-      setArchivedReports(Array.isArray(body?.data) ? body.data : []);
-    } catch (err) {
-      setArchivedReports([]);
-      setArchiveError(
-        err instanceof Error
-          ? err.message
-          : "Failed to load archived reports.",
-      );
-    } finally {
-      setIsLoadingArchived(false);
-    }
+        return body;
+      })
+      .then((body) => {
+        setArchivedReports(Array.isArray(body?.data) ? body.data : []);
+      })
+      .catch((err) => {
+        setArchivedReports([]);
+        setArchiveError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load archived reports.",
+        );
+      })
+      .finally(() => {
+        setIsLoadingArchived(false);
+      });
   };
 
   useEffect(() => {

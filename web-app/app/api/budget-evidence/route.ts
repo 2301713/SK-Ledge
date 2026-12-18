@@ -4,7 +4,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import {
   budgetEvidenceWriteError,
-  isEvidenceUuid,
   validateBudgetEvidenceTarget,
   validateBudgetEvidenceUpload,
   ABYIP_BUDGET_SUPPORT_KIND,

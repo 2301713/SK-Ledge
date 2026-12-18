@@ -264,7 +264,7 @@ describe("GET /api/reports/received-funds", () => {
   });
 
   it("flags truncation when the entry cap is reached", async () => {
-    state.rows = Array.from({ length: 500 }, (_, index) => ({
+    state.rows = Array.from({ length: 500 }, () => ({
       barangay: "Adia, Agoncillo",
       received_date: "2026-02-01",
       amount_centavos: 1,

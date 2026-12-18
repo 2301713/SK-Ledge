@@ -176,59 +176,70 @@ export default function ReceivedFundsPage() {
     void fetchUserProfile();
   }, [router]);
 
-  const loadData = useCallback(async () => {
-    setIsLoadingEntries(true);
-    try {
-      const response = await fetch("/api/received-funds", {
-        cache: "no-store",
-        credentials: "same-origin",
+  const loadData = useCallback(() => {
+    return Promise.resolve()
+      .then(() => {
+        setIsLoadingEntries(true);
+      })
+      .then(() =>
+        fetch("/api/received-funds", {
+          cache: "no-store",
+          credentials: "same-origin",
+        }),
+      )
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as {
+          data?: ReceivedFundEntry[];
+          meta?: { total_recorded_centavos?: number };
+          options?: LinkOptions;
+          error?: string;
+        } | null;
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            router.push("/login");
+            return null;
+          }
+          if (response.status === 403) {
+            router.push("/unauthorized");
+            return null;
+          }
+          throw new Error(body?.error || "Failed to load received-fund records.");
+        }
+
+        return body;
+      })
+      .then((body) => {
+        if (!body) return;
+        const loadedEntries = Array.isArray(body.data) ? body.data : [];
+        setEntries(loadedEntries);
+        setTotalCentavos(
+          Number.isFinite(Number(body.meta?.total_recorded_centavos))
+            ? Number(body.meta?.total_recorded_centavos)
+            : 0,
+        );
+        if (body.options) {
+          setOptions({
+            projects: Array.isArray(body.options.projects)
+              ? body.options.projects
+              : [],
+            abyip_ppas: Array.isArray(body.options.abyip_ppas)
+              ? body.options.abyip_ppas
+              : [],
+          });
+        }
+        setLoadError(null);
+      })
+      .catch((err) => {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Failed to load received-fund records.";
+        setLoadError(message);
+      })
+      .finally(() => {
+        setIsLoadingEntries(false);
       });
-      const body = (await response.json().catch(() => null)) as {
-        data?: ReceivedFundEntry[];
-        meta?: { total_recorded_centavos?: number };
-        options?: LinkOptions;
-        error?: string;
-      } | null;
-
-      if (!response.ok) {
-        if (response.status === 401) {
-          router.push("/login");
-          return;
-        }
-        if (response.status === 403) {
-          router.push("/unauthorized");
-          return;
-        }
-        throw new Error(body?.error || "Failed to load received-fund records.");
-      }
-
-      const loadedEntries = Array.isArray(body?.data) ? body.data : [];
-      setEntries(loadedEntries);
-      setTotalCentavos(
-        Number.isFinite(Number(body?.meta?.total_recorded_centavos))
-          ? Number(body?.meta?.total_recorded_centavos)
-          : 0,
-      );
-      if (body?.options) {
-        setOptions({
-          projects: Array.isArray(body.options.projects)
-            ? body.options.projects
-            : [],
-          abyip_ppas: Array.isArray(body.options.abyip_ppas)
-            ? body.options.abyip_ppas
-            : [],
-        });
-      }
-      setLoadError(null);
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Failed to load received-fund records.";
-      setLoadError(message);
-    } finally {
-      setIsLoadingEntries(false);
-    }
   }, [router]);
 
   useEffect(() => {

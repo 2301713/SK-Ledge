@@ -32,9 +32,6 @@ const MANILA_DATE = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-const readText = (value: unknown) =>
-  typeof value === "string" ? value.trim() : "";
-
 export const isAnnualBudgetUuid = (value: unknown): value is string =>
   typeof value === "string" && UUID_RE.test(value.trim());
 

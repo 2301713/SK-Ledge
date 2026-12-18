@@ -205,52 +205,63 @@ export default function AnnualBudgetPage() {
     void fetchUserProfile();
   }, [router]);
 
-  const loadData = useCallback(async () => {
-    setIsLoadingRecords(true);
-    try {
-      const response = await fetch("/api/annual-budgets", {
-        cache: "no-store",
-        credentials: "same-origin",
+  const loadData = useCallback(() => {
+    return Promise.resolve()
+      .then(() => {
+        setIsLoadingRecords(true);
+      })
+      .then(() =>
+        fetch("/api/annual-budgets", {
+          cache: "no-store",
+          credentials: "same-origin",
+        }),
+      )
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as {
+          data?: AnnualBudgetRecord[];
+          options?: LinkOptions;
+          error?: string;
+        } | null;
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            router.push("/login");
+            return null;
+          }
+          if (response.status === 403) {
+            router.push("/unauthorized");
+            return null;
+          }
+          throw new Error(body?.error || "Failed to load Annual Budget records.");
+        }
+
+        return body;
+      })
+      .then((body) => {
+        if (!body) return;
+        setRecords(Array.isArray(body.data) ? body.data : []);
+        if (body.options) {
+          setOptions({
+            projects: Array.isArray(body.options.projects)
+              ? body.options.projects
+              : [],
+            abyip_ppas: Array.isArray(body.options.abyip_ppas)
+              ? body.options.abyip_ppas
+              : [],
+          });
+        }
+        setLoadError(null);
+      })
+      .catch((err) => {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Failed to load Annual Budget records.";
+        setLoadError(message);
+      })
+      .finally(() => {
+        setIsLoadingRecords(false);
       });
-      const body = (await response.json().catch(() => null)) as {
-        data?: AnnualBudgetRecord[];
-        options?: LinkOptions;
-        error?: string;
-      } | null;
-
-      if (!response.ok) {
-        if (response.status === 401) {
-          router.push("/login");
-          return;
-        }
-        if (response.status === 403) {
-          router.push("/unauthorized");
-          return;
-        }
-        throw new Error(body?.error || "Failed to load Annual Budget records.");
-      }
-
-      setRecords(Array.isArray(body?.data) ? body.data : []);
-      if (body?.options) {
-        setOptions({
-          projects: Array.isArray(body.options.projects)
-            ? body.options.projects
-            : [],
-          abyip_ppas: Array.isArray(body.options.abyip_ppas)
-            ? body.options.abyip_ppas
-            : [],
-        });
-      }
-      setLoadError(null);
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Failed to load Annual Budget records.";
-      setLoadError(message);
-    } finally {
-      setIsLoadingRecords(false);
-    }
   }, [router]);
 
   useEffect(() => {
