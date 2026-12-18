@@ -204,7 +204,7 @@ export default function AccountPage() {
   // ERROR / UNAUTHORIZED STATE (Matched from SK Dashboard)
   if (!currentUser) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-6">
+      <div className="min-h-screen flex items-center justify-center dashboard-canvas p-6">
         <div className="max-w-md w-full bg-white rounded-3xl shadow-xl shadow-primary/5 border border-border p-8 text-center">
           <div className="h-12 w-12 bg-danger/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <span className="text-danger text-xl">
@@ -236,7 +236,7 @@ export default function AccountPage() {
 
   // MAIN DASHBOARD LAYOUT
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-2 bg-background p-2 selection:bg-tertiary selection:text-primary sm:gap-4 sm:p-4">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-2 dashboard-canvas p-2 selection:bg-tertiary selection:text-primary sm:gap-4 sm:p-4">
       <SideBar
         userName={currentUser.full_name}
         roleType={currentUser.role_type}
@@ -253,8 +253,8 @@ export default function AccountPage() {
 
         {/* PROFILE OVERVIEW CARD */}
         <Card className="relative overflow-hidden">
-          <div className="relative z-10 flex flex-col items-center gap-8 md:flex-row md:items-start">
-            <div className="z-10 flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-5xl font-bold text-white shadow-md ring-4 ring-white">
+          <div className="relative z-10 flex flex-col items-center gap-5 md:flex-row md:items-start">
+            <div className="z-10 flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-3xl font-bold text-white shadow-md ring-2 ring-white">
               {userProfile?.avatar_url ? (
                 <Image
                   src={userProfile.avatar_url}
@@ -271,7 +271,7 @@ export default function AccountPage() {
             </div>
 
             <div className="z-10 flex-1 text-center md:text-left">
-              <h2 className="text-2xl font-bold tracking-tight text-primary-foreground">
+              <h2 className="text-xl font-bold tracking-tight text-primary-foreground">
                 {userProfile?.full_name || "Unknown User"}
               </h2>
               <p className="mt-1 text-xs font-bold uppercase tracking-widest text-primary">
@@ -289,7 +289,7 @@ export default function AccountPage() {
               {!isEditing && (
                 <button
                   onClick={() => setIsEditing(true)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-5 py-2.5 text-sm font-bold text-primary transition-all hover:bg-secondary active:scale-95"
+                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-sm font-bold text-primary transition-all hover:bg-secondary active:scale-95"
                 >
                   <Pencil className="h-4 w-4" />
                   Edit Profile
@@ -305,16 +305,11 @@ export default function AccountPage() {
           />
         </Card>
 
-        <Card>
-          <CardHeader eyebrow="Blockchain" title="Wallet authorization" />
-          <WalletBinding boundWallet={userProfile?.wallet_address} />
-        </Card>
-
         {/* DETAILS FORM SECTION */}
         <Card>
           <CardHeader eyebrow="Credentials" title="System & Personal Details" />
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-8">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
             {/* FULL NAME (Editable) */}
             <div className="space-y-2">
               <label className="ml-1 text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
@@ -439,7 +434,13 @@ export default function AccountPage() {
           )}
         </Card>
 
-        <DeleteAccountCard username={userProfile?.username} />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader eyebrow="Blockchain" title="Wallet authorization" />
+            <WalletBinding boundWallet={userProfile?.wallet_address} />
+          </Card>
+          <DeleteAccountCard username={userProfile?.username} />
+        </div>
       </main>
     </div>
   );

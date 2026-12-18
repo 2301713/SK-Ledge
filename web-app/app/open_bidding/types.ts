@@ -31,7 +31,6 @@ export interface StatCardProps {
   icon: ReactNode;
   label: string;
   value: string;
-  lineColor: string;
   isActive?: boolean;
   subtitle?: string;
   delayMs?: number;

@@ -402,7 +402,7 @@ export default function SKFederationDashboard() {
   if (!currentUser) return null;
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       <SideBar
         userName={currentUser.full_name}
         roleType={currentUser.role_type}
@@ -449,7 +449,7 @@ export default function SKFederationDashboard() {
 
             <div className="space-y-3">
               {reportSummary.segments.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-6 text-center text-xs font-medium text-secondary-foreground">
+                <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-4 text-center text-xs font-medium text-secondary-foreground">
                   No project budgets have been registered yet.
                 </p>
               )}

@@ -333,7 +333,7 @@ export default function CompleteProfilePage() {
                   type="email"
                   disabled
                   value={userEmail}
-                  className="w-full bg-slate-100 border-2 border-slate-200 rounded-2xl pl-12 pr-4 py-4 text-sm font-medium text-slate-500 cursor-not-allowed outline-none"
+                  className="w-full bg-slate-100 border border-slate-200 rounded-2xl pl-12 pr-4 py-4 text-sm font-medium text-slate-500 cursor-not-allowed outline-none"
                 />
               </div>
             </div>
@@ -447,7 +447,7 @@ export default function CompleteProfilePage() {
                       username: e.target.value,
                     })
                   }
-                  className="w-full bg-slate-50 border-2 border-transparent rounded-2xl pl-12 pr-4 py-4 text-sm font-medium text-primary focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all outline-none placeholder:text-slate-300"
+                  className="w-full bg-slate-50 border border-transparent rounded-2xl pl-12 pr-4 py-4 text-sm font-medium text-primary focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all outline-none placeholder:text-slate-300"
                   placeholder="e.g. juandelacruz123"
                 />
               </div>
@@ -473,7 +473,7 @@ export default function CompleteProfilePage() {
                       contact_number: e.target.value,
                     })
                   }
-                  className="w-full bg-slate-50 border-2 border-transparent rounded-2xl pl-12 pr-4 py-4 text-sm font-medium text-primary focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all outline-none placeholder:text-slate-300"
+                  className="w-full bg-slate-50 border border-transparent rounded-2xl pl-12 pr-4 py-4 text-sm font-medium text-primary focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all outline-none placeholder:text-slate-300"
                   placeholder="09171234567"
                 />
               </div>
@@ -524,7 +524,7 @@ export default function CompleteProfilePage() {
         <div className="absolute bottom-[-10%] left-[-10%] w-100 h-100 bg-tertiary/10 rounded-full blur-[120px]" />
 
         <div className="relative z-10 max-w-xl w-full">
-          <div className="bg-white/5 backdrop-blur-xl p-10 rounded-[2.5rem] shadow-2xl border border-white/10 border-r-8">
+          <div className="bg-white/5 backdrop-blur-xl p-10 rounded-[2.5rem] shadow-2xl border border-white/10">
             <div className="flex items-center gap-5 mb-8">
               <div className="bg-white p-3 rounded-2xl shadow-xl">
                 <ShieldCheck className="w-12 h-12 text-primary" />

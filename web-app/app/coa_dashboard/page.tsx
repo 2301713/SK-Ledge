@@ -372,7 +372,7 @@ export default function COADashboard() {
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-6">
+      <div className="min-h-screen flex items-center justify-center dashboard-canvas p-6">
         <div className="max-w-md w-full bg-white rounded-4xl shadow-xl border border-border p-10 text-center">
           <div className="h-16 w-16 bg-danger/10 text-danger rounded-2xl flex items-center justify-center mx-auto mb-6">
             <span className="text-2xl">
@@ -397,7 +397,7 @@ export default function COADashboard() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       <SideBar
         userName={currentUser.full_name}
         roleType={currentUser.role_type}
@@ -407,9 +407,15 @@ export default function COADashboard() {
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
 
         <PageHeader
+          variant="hero"
           eyebrow="Commission on Audit"
           title="Audit Overview"
           subtitle={`${today} · ${pendingApprovalCount} pending confirmations and ${pendingDisbursementCount} pending disbursements across municipal jurisdictions.`}
+          badge={{
+            label: "Official workspace",
+            value: "Commission on Audit",
+            icon: <Building2 className="h-5 w-5" />,
+          }}
         />
 
         {/* STAT ROW */}
@@ -426,12 +432,14 @@ export default function COADashboard() {
             label="Pending Disbursements"
             value={isRecordsLoading ? "—" : pendingDisbursementCount}
             icon={FileText}
+            accent="information"
             trend="Awaiting audit review"
           />
           <StatCard
             label="Urgent Flags"
             value={isChainLoading ? "—" : urgentFlags}
             icon={AlertCircle}
+            accent="danger"
             trend="Pending confirmations over 7 days old"
           />
         </div>
@@ -517,7 +525,7 @@ export default function COADashboard() {
                       key={row.canonical}
                       className="transition-colors hover:bg-secondary/50"
                     >
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-2.5">
                         <p className="font-bold text-primary-foreground">
                           {row.name}
                         </p>
@@ -525,20 +533,20 @@ export default function COADashboard() {
                           {row.municipality}
                         </p>
                       </td>
-                      <td className="px-4 py-3.5 text-secondary-foreground">
+                      <td className="px-4 py-2.5 text-secondary-foreground">
                         {row.district
                           ? `District ${row.district}`
                           : "Unassigned"}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-bold text-primary-foreground tabular-nums">
+                      <td className="px-4 py-2.5 text-right font-bold text-primary-foreground tabular-nums">
                         {row.isConfigured
                           ? formatCurrency(row.ceiling)
                           : "Not Set"}
                       </td>
-                      <td className="px-4 py-3.5 text-right tabular-nums text-secondary-foreground">
+                      <td className="px-4 py-2.5 text-right tabular-nums text-secondary-foreground">
                         {formatCurrency(row.allocated)}
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2">
                           <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
                             <div
@@ -557,7 +565,7 @@ export default function COADashboard() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-right">
+                      <td className="px-4 py-2.5 text-right">
                         <button
                           type="button"
                           onClick={() => setHistoryBarangay(row.canonical)}

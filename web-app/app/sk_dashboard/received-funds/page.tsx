@@ -365,7 +365,7 @@ export default function ReceivedFundsPage() {
   if (isLoading) return <LogoLoader />;
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       {currentUser && (
         <SideBar
           userName={currentUser.full_name}
@@ -616,12 +616,12 @@ export default function ReceivedFundsPage() {
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-border text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
                   <tr>
-                    <th className="px-5 py-3.5">Received Date</th>
-                    <th className="px-5 py-3.5">Source</th>
-                    <th className="px-5 py-3.5">Amount</th>
-                    <th className="px-5 py-3.5">Related Record</th>
-                    <th className="px-5 py-3.5">Supporting Document</th>
-                    <th className="px-5 py-3.5">Recorded At</th>
+                    <th className="px-4 py-2.5">Received Date</th>
+                    <th className="px-4 py-2.5">Source</th>
+                    <th className="px-4 py-2.5">Amount</th>
+                    <th className="px-4 py-2.5">Related Record</th>
+                    <th className="px-4 py-2.5">Supporting Document</th>
+                    <th className="px-4 py-2.5">Recorded At</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -630,21 +630,21 @@ export default function ReceivedFundsPage() {
                       key={entry.id}
                       className="transition-colors hover:bg-secondary/50"
                     >
-                      <td className="whitespace-nowrap px-5 py-4 text-xs font-semibold text-secondary-foreground">
+                      <td className="whitespace-nowrap px-4 py-2.5 text-xs font-semibold text-secondary-foreground">
                         {entry.received_date}
                       </td>
-                      <td className="max-w-xs px-5 py-4">
+                      <td className="max-w-xs px-4 py-2.5">
                         <p className="whitespace-pre-wrap break-words font-bold text-primary-foreground">
                           {entry.source}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-5 py-4 font-black text-primary">
+                      <td className="whitespace-nowrap px-4 py-2.5 font-black text-primary">
                         {formatCentavosAsPeso(Number(entry.amount_centavos))}
                       </td>
-                      <td className="max-w-xs px-5 py-4 text-xs text-secondary-foreground">
+                      <td className="max-w-xs px-4 py-2.5 text-xs text-secondary-foreground">
                         {linkLabel(entry)}
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-4 py-2.5">
                         {entry.documents.length > 0 ? (
                           <div className="space-y-1">
                             {entry.documents.map((document) => (
@@ -666,7 +666,7 @@ export default function ReceivedFundsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-5 py-4 text-xs text-secondary-foreground">
+                      <td className="whitespace-nowrap px-4 py-2.5 text-xs text-secondary-foreground">
                         {formatDateTime(entry.recorded_at)}
                       </td>
                     </tr>

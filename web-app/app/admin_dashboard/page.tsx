@@ -221,7 +221,7 @@ export default function AdminDashboardPage() {
   if (isLoading) return <LogoLoader />;
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-2 bg-background p-2 sm:gap-4 sm:p-4">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-2 dashboard-canvas p-2 sm:gap-4 sm:p-4">
       {currentUser && (
         <SideBar
           userName={currentUser.full_name}
@@ -232,9 +232,15 @@ export default function AdminDashboardPage() {
 
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
         <PageHeader
+          variant="hero"
           eyebrow="Admin Dashboard"
           title="System Overview"
           subtitle={`${stats.pending} account(s) pending your review across the SK-Ledge platform.`}
+          badge={{
+            label: "Official workspace",
+            value: "System Administrator",
+            icon: <Users className="h-5 w-5" />,
+          }}
         />
 
         {/* ACCOUNT SUMMARY */}
@@ -253,7 +259,7 @@ export default function AdminDashboardPage() {
                   Total
                 </p>
               </div>
-              <p className="mt-2 text-3xl font-bold tracking-tight text-primary-foreground">
+              <p className="mt-1.5 text-2xl font-bold tracking-tight text-primary-foreground">
                 {stats.total}
               </p>
               <p className="mt-1 text-[11px] font-medium text-secondary-foreground">
@@ -268,7 +274,7 @@ export default function AdminDashboardPage() {
                   Pending
                 </p>
               </div>
-              <p className="mt-2 text-3xl font-bold tracking-tight text-primary">
+              <p className="mt-1.5 text-2xl font-bold tracking-tight text-primary">
                 {stats.pending}
               </p>
               <p className="mt-1 text-[11px] font-medium text-secondary-foreground">
@@ -283,7 +289,7 @@ export default function AdminDashboardPage() {
                   Approved
                 </p>
               </div>
-              <p className="mt-2 text-3xl font-bold tracking-tight text-primary-foreground">
+              <p className="mt-1.5 text-2xl font-bold tracking-tight text-primary-foreground">
                 {stats.approved}
               </p>
               <p className="mt-1 text-[11px] font-medium text-secondary-foreground">
@@ -298,7 +304,7 @@ export default function AdminDashboardPage() {
                   Rejected
                 </p>
               </div>
-              <p className="mt-2 text-3xl font-bold tracking-tight text-primary-foreground">
+              <p className="mt-1.5 text-2xl font-bold tracking-tight text-primary-foreground">
                 {stats.rejected}
               </p>
               <p className="mt-1 text-[11px] font-medium text-secondary-foreground">
@@ -390,7 +396,7 @@ export default function AdminDashboardPage() {
                         key={account.id}
                         className="transition hover:bg-secondary/40"
                       >
-                        <td className="px-3 py-4">
+                        <td className="px-3 py-2.5">
                           <div className="flex items-center gap-3">
                             <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-xs font-bold text-white">
                               {account.avatar_url ? (
@@ -417,16 +423,16 @@ export default function AdminDashboardPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-3 py-4 text-primary-foreground">
+                        <td className="px-3 py-2.5 text-primary-foreground">
                           {account.role_type}
                         </td>
-                        <td className="px-3 py-4 text-primary-foreground">
+                        <td className="px-3 py-2.5 text-primary-foreground">
                           {account.barangay || "N/A"}
                         </td>
-                        <td className="px-3 py-4">
+                        <td className="px-3 py-2.5">
                           <StatusBadge status={status} showDot />
                         </td>
-                        <td className="px-3 py-4">
+                        <td className="px-3 py-2.5">
                           <div className="flex justify-end gap-2">
                             <button
                               onClick={() =>

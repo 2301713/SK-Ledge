@@ -206,7 +206,7 @@ export default function CeilingPage() {
   if (isLoading) return <LogoLoader />;
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       {currentUser && (
         <SideBar
           userName={currentUser.full_name}
@@ -229,12 +229,14 @@ export default function CeilingPage() {
             label="Total Barangays"
             value={barangayList.length}
             icon={Building2}
+            accent="information"
             trend="Registered locations"
           />
           <StatCard
             label="Configured Ceilings"
             value={`${configuredCount} / ${barangayList.length}`}
             icon={ShieldCheck}
+            accent="success"
             trend="Active funding limits"
           />
           <StatCard
@@ -248,6 +250,7 @@ export default function CeilingPage() {
             label="Overall Utilization"
             value={`${averageUtilization}%`}
             icon={Zap}
+            accent="pending"
             trend="Allocated vs ceiling"
           />
         </div>
@@ -324,11 +327,11 @@ export default function CeilingPage() {
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-border text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
                     <tr>
-                      <th className="px-5 py-3.5">Barangay</th>
-                      <th className="px-5 py-3.5">Allocated Amount</th>
-                      <th className="px-5 py-3.5">Ceiling Cap</th>
-                      <th className="px-5 py-3.5">Status</th>
-                      <th className="min-w-[240px] px-5 py-3.5">
+                      <th className="px-4 py-2.5">Barangay</th>
+                      <th className="px-4 py-2.5">Allocated Amount</th>
+                      <th className="px-4 py-2.5">Ceiling Cap</th>
+                      <th className="px-4 py-2.5">Status</th>
+                      <th className="min-w-[240px] px-4 py-2.5">
                         Utilization Progress
                       </th>
                     </tr>
@@ -364,7 +367,7 @@ export default function CeilingPage() {
                           key={item.barangay}
                           className="transition-colors hover:bg-secondary/50"
                         >
-                          <td className="px-5 py-4">
+                          <td className="px-4 py-2.5">
                             <div className="flex items-center gap-3">
                               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-xs font-black text-secondary-foreground">
                                 {item.barangay.charAt(0)}
@@ -382,13 +385,13 @@ export default function CeilingPage() {
                             </div>
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td className="px-4 py-2.5">
                             <p className="font-bold text-primary-foreground">
                               {formatPeso(item.allocatedPeso)}
                             </p>
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td className="px-4 py-2.5">
                             {item.isConfigured ? (
                               <span className="inline-flex items-center rounded-full border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground">
                                 {formatPeso(item.ceilingPeso)}
@@ -400,7 +403,7 @@ export default function CeilingPage() {
                             )}
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td className="px-4 py-2.5">
                             <span
                               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-bold ${statusClass}`}
                             >
@@ -420,7 +423,7 @@ export default function CeilingPage() {
                             </span>
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td className="px-4 py-2.5">
                             <div className="space-y-2">
                               <div className="flex items-center justify-between gap-4">
                                 <span className="text-xs font-semibold text-secondary-foreground">
@@ -452,7 +455,7 @@ export default function CeilingPage() {
                 </table>
                 </div>
 
-                <div className="flex flex-col gap-2 border-t border-border bg-secondary/20 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-2 border-t border-border bg-secondary/20 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-[10px] font-medium text-secondary-foreground">
                     Showing{" "}
                     <span className="font-bold text-primary-foreground">

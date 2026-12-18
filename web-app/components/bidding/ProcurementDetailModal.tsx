@@ -30,7 +30,7 @@ export default function ProcurementDetailModal({
         <>
         <div className="h-1 w-full shrink-0 bg-gradient-to-r from-primary via-primary to-tertiary" />
 
-        <header className="relative shrink-0 border-b border-border bg-gradient-to-br from-primary/[0.07] via-white to-white px-6 py-6">
+        <header className="relative shrink-0 border-b border-border px-6 py-6">
           <button
             type="button"
             onClick={close}

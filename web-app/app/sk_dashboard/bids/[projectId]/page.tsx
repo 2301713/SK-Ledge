@@ -403,7 +403,7 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
   if (isLoading) return <LogoLoader />;
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       {currentUser && (
         <SideBar
           userName={currentUser.full_name}
@@ -414,28 +414,28 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
 
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
 
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <PageHeader
-            eyebrow="Bids & Awards"
-            title={project ? `Bids for: ${project.name}` : 'Bids'}
-            subtitle={
-              project
-                ? `Review vendor bids${project.location ? ` for ${project.location}` : ''} and manage the award process.`
-                : 'Loading project details...'
-            }
-          />
-          <Link
-            href={
-              userRole === 'SK_Treasurer'
-                ? '/sk_dashboard'
-                : '/sk_dashboard/projects'
-            }
-            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-bold text-secondary-foreground transition-all hover:border-primary/30 hover:text-primary sm:mt-1 sm:w-auto"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {userRole === 'SK_Treasurer' ? 'Back to Overview' : 'Back to Projects'}
-          </Link>
-        </div>
+        <PageHeader
+          eyebrow="Bids & Awards"
+          title={project ? `Bids for: ${project.name}` : 'Bids'}
+          subtitle={
+            project
+              ? `Review vendor bids${project.location ? ` for ${project.location}` : ''} and manage the award process.`
+              : 'Loading project details...'
+          }
+          actions={
+            <Link
+              href={
+                userRole === 'SK_Treasurer'
+                  ? '/sk_dashboard'
+                  : '/sk_dashboard/projects'
+              }
+              className="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-sm font-bold text-primary-foreground transition hover:bg-secondary"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {userRole === 'SK_Treasurer' ? 'Back to Overview' : 'Back to Projects'}
+            </Link>
+          }
+        />
 
         {project ? (
           <>
@@ -491,12 +491,14 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
                 label="Lowest Bid"
                 value={lowestBid ? formatCurrency(lowestBid) : '—'}
                 icon={Wallet}
+                accent="gold"
                 trend="Most cost-efficient proposal"
               />
               <StatCard
                 label="Recommended"
                 value={recommendedCount}
                 icon={Trophy}
+                accent="success"
                 trend={
                   recommendedCount > 0
                     ? 'Awaiting chairperson award'
@@ -525,7 +527,7 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary">
                             <Building2 className="h-5 w-5 text-secondary-foreground" />
                           </div>
-                          <h3 className="min-w-0 break-words text-lg font-bold tracking-tight text-primary-foreground">
+                          <h3 className="min-w-0 break-words text-base font-bold tracking-tight text-primary-foreground">
                             {bid.vendor_name}
                           </h3>
                           {bid.status === 'won' && (
@@ -536,7 +538,7 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
                           )}
                         </div>
 
-                        <p className="mt-3 break-words text-2xl font-bold tracking-tight text-primary-foreground tabular-nums sm:text-3xl">
+                        <p className="mt-2 break-words text-xl font-bold tracking-tight text-primary-foreground tabular-nums sm:text-2xl">
                           {formatCurrency(Number(bid.amount_php))}
                         </p>
 

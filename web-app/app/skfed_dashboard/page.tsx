@@ -279,7 +279,7 @@ export default function SKFederationDashboard() {
   // UNAUTHORIZED / NULL STATE
   if (!currentUser) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-6">
+      <div className="min-h-screen flex items-center justify-center dashboard-canvas p-6">
         <div className="max-w-md w-full bg-white rounded-4xl shadow-xl border border-border p-10 text-center">
           <div className="h-16 w-16 bg-danger/10 text-danger rounded-2xl flex items-center justify-center mx-auto mb-6">
             <span className="text-2xl">
@@ -312,7 +312,7 @@ export default function SKFederationDashboard() {
   });
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       <SideBar
         userName={currentUser.full_name}
         roleType={currentUser.role_type}
@@ -322,9 +322,15 @@ export default function SKFederationDashboard() {
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
 
         <PageHeader
+          variant="hero"
           eyebrow="SK Federation"
           title="Federation Command"
           subtitle={`${today} · Monitor constituent performance and city-wide youth budget utilization.`}
+          badge={{
+            label: "Official workspace",
+            value: "SK Federation",
+            icon: <Building2 className="h-5 w-5" />,
+          }}
         />
 
         {/* STAT ROW */}
@@ -333,12 +339,14 @@ export default function SKFederationDashboard() {
             label="Constituent Barangays"
             value={federationStats.barangayCount}
             icon={Building2}
+            accent="information"
             trend="Barangays with SK records"
           />
           <StatCard
             label="City-Wide Projects"
             value={federationStats.projectCount}
             icon={FolderKanban}
+            accent="gold"
             trend="Across all barangays"
           />
           <StatCard
@@ -362,7 +370,7 @@ export default function SKFederationDashboard() {
 
             <div className="space-y-3">
               {barangays.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-6 text-center text-xs font-medium text-secondary-foreground">
+                <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-4 text-center text-xs font-medium text-secondary-foreground">
                   No barangay records yet. Registered SK officials and projects
                   will appear here automatically.
                 </p>

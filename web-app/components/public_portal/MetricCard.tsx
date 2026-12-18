@@ -3,7 +3,6 @@ export default function MetricCard({
   value,
   sub,
   valueColor = "text-primary-foreground",
-  accent,
   icon,
   delayMs = 0,
 }: {
@@ -11,17 +10,14 @@ export default function MetricCard({
   value: string;
   sub: string;
   valueColor?: string;
-  accent: string;
   icon?: React.ReactNode;
   delayMs?: number;
 }) {
   return (
     <div
       style={{ animationDelay: `${delayMs}ms` }}
-      className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-border bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-16px_rgba(15,23,42,0.10)] transition duration-200 animate-rise motion-reduce:animate-none hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-[0_14px_34px_-18px_rgba(1,56,168,0.35)] sm:p-6"
+      className="group flex flex-col justify-between rounded-3xl border border-border bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-16px_rgba(15,23,42,0.10)] transition duration-200 animate-rise motion-reduce:animate-none hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-[0_14px_34px_-18px_rgba(1,56,168,0.35)] sm:p-6"
     >
-      <div className={`absolute inset-x-0 top-0 h-1 ${accent} opacity-80`} />
-
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-secondary-foreground">

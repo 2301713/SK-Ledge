@@ -30,6 +30,7 @@ import {
 } from '@/lib/categories';
 import PageHeader from '@/components/dashboard/ui/PageHeader';
 import { Card, CardHeader } from '@/components/dashboard/ui/Card';
+import TablePager from '@/components/dashboard/ui/TablePager';
 import StatCard from '@/components/dashboard/ui/StatCard';
 import StatusBadge from '@/components/dashboard/ui/StatusBadge';
 import { canonicalizeBarangay } from '@/lib/batangasBarangays';
@@ -74,6 +75,8 @@ interface Project {
   approver?: { full_name?: string | null } | null;
 }
 
+const PAGE_SIZE = 5;
+
 const inputClass =
   'w-full rounded-xl border border-border bg-white py-3 pl-10 pr-3 text-sm font-bold text-primary-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20';
 
@@ -96,6 +99,7 @@ export default function ProjectsPage() {
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [page, setPage] = useState(1);
   const [formData, setFormData] = useState({
     name: '',
     category: '',
@@ -140,6 +144,7 @@ export default function ProjectsPage() {
 
     if (!error && data) {
       setProjects(data as Project[]);
+      setPage(1);
     }
   };
 
@@ -311,13 +316,19 @@ export default function ProjectsPage() {
   const totalBudget = projects.reduce((s, p) => s + Number(p.budget || 0), 0);
   const openForBidding = projects.filter(isAcceptingBids).length;
   const awardedCount = projects.filter((p) => p.status === 'Awarded').length;
+  const totalPages = Math.max(1, Math.ceil(projects.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleProjects = projects.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
 
   if (isLoading) return <LogoLoader />;
 
   if (!currentUser) return null;
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       <SideBar
         userName={currentUser.full_name}
         roleType={currentUser.role_type}
@@ -345,12 +356,14 @@ export default function ProjectsPage() {
             label="Open for Bidding"
             value={openForBidding}
             icon={Gavel}
+            accent="information"
             trend="Projects accepting vendor bids"
           />
           <StatCard
             label="Awarded Projects"
             value={awardedCount}
             icon={CheckCircle2}
+            accent="success"
             trend={awardedCount > 0 ? 'On-chain award recorded' : 'No awards yet'}
           />
         </div>
@@ -575,8 +588,17 @@ export default function ProjectsPage() {
         </Card>
 
         {/* PROJECTS LIST */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
-          {projects.map((project) => {
+        <Card className="overflow-hidden p-0">
+          <div className="border-b border-border px-6 py-5">
+            <CardHeader
+              eyebrow="Portfolio"
+              title="Projects"
+              subtitle="Review project records, approval status, and next actions."
+              className="mb-0"
+            />
+          </div>
+          <div className="divide-y divide-border">
+          {visibleProjects.map((project) => {
             const linkedPpa = project.abyip_ppa_id
               ? ppaById.get(project.abyip_ppa_id) ?? null
               : null;
@@ -584,16 +606,16 @@ export default function ProjectsPage() {
               ? objectiveById.get(linkedPpa.cbydp_objective_id) ?? null
               : null;
             return (
-            <Card
+            <article
               key={project.id}
-              className="transition-all hover:shadow-[0_8px_30px_-12px_rgba(1,56,168,0.25)]"
+              className="px-5 py-3.5 transition-colors hover:bg-secondary/20 sm:px-6"
             >
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2.5">
                 <div className="min-w-0">
-                  <h3 className="break-words text-lg font-bold tracking-tight text-primary-foreground">
+                  <h3 className="break-words text-sm font-bold tracking-tight text-primary-foreground">
                     {project.name}
                   </h3>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-secondary-foreground">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secondary-foreground">
                     <span>{project.category}</span>
                     <span aria-hidden="true">•</span>
                     <span>{formatCurrency(project.budget || 0)}</span>
@@ -611,13 +633,13 @@ export default function ProjectsPage() {
                     )}
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     <StatusBadge
                       status={projectDisplayStatus(project)}
                       showDot
                     />
                     {isAcceptingBids(project) && project.bid_deadline && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-pending/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-pending">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-pending/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-pending">
                         <Calendar className="h-3 w-3" />
                         Deadline: {formatDate(project.bid_deadline)}
                       </span>
@@ -625,7 +647,7 @@ export default function ProjectsPage() {
                   </div>
 
                   {linkedPpa ? (
-                    <div className="mt-3 rounded-xl border border-border bg-secondary/40 p-3 text-[11px] leading-relaxed">
+                    <div className="mt-2 rounded-lg border border-border bg-secondary/40 px-3 py-1.5 text-[11px] leading-relaxed">
                       <p className="flex items-start gap-1.5 font-bold text-primary-foreground">
                         <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                         <span>
@@ -682,7 +704,7 @@ export default function ProjectsPage() {
                 </div>
 
                 {project.award_tx_hash && (
-                  <div className="w-full rounded-2xl border border-success/30 bg-success/10 px-4 py-3">
+                  <div className="w-full rounded-xl border border-success/30 bg-success/10 px-3 py-2">
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                       <div className="min-w-0">
                         <p className="text-[10px] font-bold uppercase tracking-wider text-success">
@@ -706,7 +728,7 @@ export default function ProjectsPage() {
                 )}
               </div>
 
-              <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:justify-end">
+              <div className="mt-3 flex flex-col gap-1.5 border-t border-border pt-3 sm:flex-row sm:flex-wrap sm:justify-end">
                 {currentUser?.role_type === 'SK_Chairperson' &&
                   project.status !== PROJECT_STATUS.awarded &&
                   project.status !== PROJECT_STATUS.completed && (
@@ -714,7 +736,7 @@ export default function ProjectsPage() {
                       <button
                         type="button"
                         onClick={() => setLinkProject(project)}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-center text-sm font-bold text-primary-foreground transition-all hover:bg-secondary sm:w-auto"
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-center text-xs font-bold text-primary-foreground transition-all hover:bg-secondary sm:w-auto"
                       >
                         <BookOpen className="h-4 w-4" />
                         Edit Plan Link
@@ -722,7 +744,7 @@ export default function ProjectsPage() {
                       <button
                         type="button"
                         onClick={() => setReviewProject(project)}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-center text-sm font-bold text-primary-foreground transition-all hover:bg-secondary sm:w-auto"
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-center text-xs font-bold text-primary-foreground transition-all hover:bg-secondary sm:w-auto"
                       >
                         <ShieldCheck className="h-4 w-4" />
                         {project.status === PROJECT_STATUS.proposed
@@ -735,7 +757,7 @@ export default function ProjectsPage() {
                 <button
                   type="button"
                   onClick={() => setMethodProject(project)}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-center text-sm font-bold text-primary-foreground transition-all hover:bg-secondary sm:w-auto"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-center text-xs font-bold text-primary-foreground transition-all hover:bg-secondary sm:w-auto"
                 >
                   <BookOpen className="h-4 w-4" />
                   Procurement Activities
@@ -745,7 +767,7 @@ export default function ProjectsPage() {
                   project.award_tx_hash) && (
                   <Link
                     href={`/sk_dashboard/bids/${project.id}`}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-2 text-center text-sm font-bold text-primary transition-all hover:bg-primary hover:text-white sm:w-auto"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-primary/5 px-3 py-1.5 text-center text-xs font-bold text-primary transition-all hover:bg-primary hover:text-white sm:w-auto"
                   >
                     <Gavel className="h-4 w-4" />
                     View Bids
@@ -753,12 +775,26 @@ export default function ProjectsPage() {
                   </Link>
                 )}
               </div>
-            </Card>
+            </article>
             );
           })}
+          </div>
+
+          {projects.length > 0 && (
+            <div className="px-5 pb-1 sm:px-6">
+              <TablePager
+                page={currentPage}
+                totalPages={totalPages}
+                totalItems={projects.length}
+                pageSize={PAGE_SIZE}
+                onChange={setPage}
+                label="projects"
+              />
+            </div>
+          )}
 
           {projects.length === 0 && (
-            <Card className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+            <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary">
                 <FolderKanban className="h-7 w-7 text-secondary-foreground" />
               </div>
@@ -768,9 +804,9 @@ export default function ProjectsPage() {
               <p className="max-w-sm text-sm text-secondary-foreground">
                 Propose your first project using the form above to get started.
               </p>
-            </Card>
+            </div>
           )}
-        </div>
+        </Card>
 
         {reviewProject && (
           <ProjectApprovalModal

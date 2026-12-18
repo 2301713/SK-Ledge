@@ -284,7 +284,7 @@ export default function ApprovalsPage() {
   if (isLoading) return <LogoLoader />;
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       {currentUser && (
         <SideBar
           userName={currentUser.full_name}
@@ -314,12 +314,14 @@ export default function ApprovalsPage() {
             label="Confirmed"
             value={approvedCount}
             icon={CheckSquare}
+            accent="success"
             trend="Released to the ledger"
           />
           <StatCard
             label="Total Records"
             value={barangayRecords.length}
             icon={Check}
+            accent="information"
             trend={`In ${userBarangay ?? "all barangays"} queue`}
           />
         </div>
@@ -426,7 +428,7 @@ export default function ApprovalsPage() {
                           }}
                           className="cursor-pointer transition-colors hover:bg-secondary/50 focus:bg-secondary/50 focus:outline-none"
                         >
-                          <td className="whitespace-nowrap px-4 py-4 align-middle">
+                          <td className="whitespace-nowrap px-4 py-2.5 align-middle">
                             <p className="font-mono text-sm">#{String(record.id)}</p>
                             <span
                               className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -440,20 +442,20 @@ export default function ApprovalsPage() {
                               {record.recordType}
                             </span>
                           </td>
-                          <td className="max-w-[260px] px-4 py-4 align-middle">
+                          <td className="max-w-[260px] px-4 py-2.5 align-middle">
                             <p className="truncate text-sm">{record.purpose}</p>
                             <p className="truncate text-[11px] text-secondary-foreground">
                               {record.barangay}
                             </p>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-4 align-middle text-right font-mono text-sm font-bold">
+                          <td className="whitespace-nowrap px-4 py-2.5 align-middle text-right font-mono text-sm font-bold">
                             ₱
                             {(Number(record.amount) / 100).toLocaleString(
                               undefined,
                               { minimumFractionDigits: 2, maximumFractionDigits: 2 },
                             )}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-4 align-middle">
+                          <td className="whitespace-nowrap px-4 py-2.5 align-middle">
                             <StatusBadge status={record.approved ? "Confirmed" : "Pending"} />
                           </td>
                         </tr>

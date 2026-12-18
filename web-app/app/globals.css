@@ -142,6 +142,14 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Shared dashboard canvas: soft blue and gold glow behind dashboard pages. */
+.dashboard-canvas {
+  background-color: var(--color-background);
+  background-image:
+    radial-gradient(circle at top right, rgba(1, 56, 168, 0.09), transparent 30%),
+    radial-gradient(circle at bottom left, rgba(251, 210, 25, 0.1), transparent 32%);
+}
+
 /* Faint ledger-dot backdrop used by the global loading screen. */
 .ledger-grid {
   background-image: radial-gradient(
@@ -224,7 +232,7 @@ html {
 }
 
 .stat-card-value {
-  font-size: clamp(1rem, 10.5cqi, 2.25rem);
+  font-size: clamp(0.95rem, 9cqi, 1.75rem);
   line-height: 1.15;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
@@ -232,6 +240,6 @@ html {
 
 @supports not (container-type: inline-size) {
   .stat-card-value {
-    font-size: 1.5rem;
+    font-size: 1.25rem;
   }
 }

@@ -403,7 +403,7 @@ export default function SKUploadPage() {
   const totalFiles = receipts.length + reports.length;
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       <SideBar
         userName={currentUser.full_name}
         roleType={currentUser.role_type}
@@ -454,7 +454,7 @@ export default function SKUploadPage() {
               }}
               onDragLeave={() => setActiveDropzone(null)}
               onDrop={(e) => handleDrop(e, "receipts")}
-              className={`flex h-60 cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed transition-all ${
+              className={`flex h-44 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed transition-all ${
                 activeDropzone === "receipts"
                   ? "border-primary bg-primary/5 scale-[0.99]"
                   : "border-border bg-secondary/40 hover:bg-secondary"
@@ -510,7 +510,7 @@ export default function SKUploadPage() {
               }}
               onDragLeave={() => setActiveDropzone(null)}
               onDrop={(e) => handleDrop(e, "reports")}
-              className={`flex h-60 cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed transition-all ${
+              className={`flex h-44 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed transition-all ${
                 activeDropzone === "reports"
                   ? "border-primary bg-primary/5 scale-[0.99]"
                   : "border-border bg-secondary/40 hover:bg-secondary"
@@ -548,23 +548,29 @@ export default function SKUploadPage() {
         </div>
 
         {/* SYSTEM STATUS */}
-        <div className="flex items-center gap-6 rounded-3xl border border-border bg-primary-foreground p-6 text-white">
+        <div
+          className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:gap-4 ${
+            totalFiles > 0
+              ? "border-success/30 bg-success/[0.06]"
+              : "border-primary/15 bg-primary/[0.04]"
+          }`}
+        >
           <div
-            className={`rounded-full p-2 ${
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
               totalFiles > 0
-                ? "bg-success/20 text-success"
-                : "bg-white/10 text-white/60"
+                ? "bg-success/10 text-success"
+                : "bg-primary/10 text-primary"
             }`}
           >
             <FileCheck2 size={20} />
           </div>
           <div className="flex-1">
-            <p className="text-sm font-bold">
+            <p className="text-sm font-bold text-primary-foreground">
               {totalFiles > 0
                 ? `${totalFiles} items staged for secure upload`
                 : "No documents selected for submission"}
             </p>
-            <p className="text-xs text-white/60">
+            <p className="mt-1 text-xs text-secondary-foreground">
               Files are stored privately and can only be opened by authorized
               officials.
             </p>

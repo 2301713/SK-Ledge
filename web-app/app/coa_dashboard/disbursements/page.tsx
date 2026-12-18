@@ -398,7 +398,7 @@ export default function DisbursementsPage() {
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-6">
+      <div className="min-h-screen flex items-center justify-center dashboard-canvas p-6">
         <div className="max-w-md w-full bg-white rounded-4xl shadow-xl border border-border p-10 text-center">
           <div className="h-16 w-16 bg-danger/10 text-danger rounded-2xl flex items-center justify-center mx-auto mb-6">
             <span className="text-2xl">
@@ -424,7 +424,7 @@ export default function DisbursementsPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       <SideBar
         userName={currentUser.full_name}
         roleType={currentUser.role_type}
@@ -463,12 +463,14 @@ export default function DisbursementsPage() {
             label="Flagged"
             value={flaggedCount}
             icon={AlertTriangle}
+            accent="danger"
             trend="Require follow-up"
           />
           <StatCard
             label="Incomplete Docs"
             value={incompleteCount}
             icon={FileClock}
+            accent="pending"
             trend="Pending documents"
           />
         </div>
@@ -550,7 +552,7 @@ export default function DisbursementsPage() {
                         }}
                         className="cursor-pointer transition-colors hover:bg-secondary/50 focus:bg-secondary/50 focus:outline-none"
                       >
-                        <td className="whitespace-nowrap px-4 py-4 align-middle">
+                        <td className="whitespace-nowrap px-4 py-2.5 align-middle">
                           <div className="flex items-center gap-3">
                             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-secondary-foreground">
                               <FileText className="h-4 w-4" />
@@ -566,7 +568,7 @@ export default function DisbursementsPage() {
                           </div>
                         </td>
 
-                        <td className="max-w-[240px] px-4 py-4 align-middle">
+                        <td className="max-w-[240px] px-4 py-2.5 align-middle">
                           <p className="truncate text-sm font-bold text-primary-foreground">
                             {item.payee}
                           </p>
@@ -575,13 +577,13 @@ export default function DisbursementsPage() {
                           </p>
                         </td>
 
-                        <td className="whitespace-nowrap px-4 py-4 align-middle text-right">
+                        <td className="whitespace-nowrap px-4 py-2.5 align-middle text-right">
                           <span className="text-sm font-bold tracking-tight text-primary-foreground tabular-nums">
                             {formatCurrency(item.amount)}
                           </span>
                         </td>
 
-                        <td className="whitespace-nowrap px-4 py-4 align-middle">
+                        <td className="whitespace-nowrap px-4 py-2.5 align-middle">
                           <StatusBadge status={item.compliance} />
                           {item.audit ? (
                             <p className="mt-1 text-[10px] font-medium text-secondary-foreground">

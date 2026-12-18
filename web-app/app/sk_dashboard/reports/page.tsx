@@ -601,7 +601,7 @@ export default function ReportsPage() {
   if (isLoading) return <LogoLoader />;
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       {currentUser && (
         <SideBar
           userName={currentUser.full_name}
@@ -642,7 +642,7 @@ export default function ReportsPage() {
         {currentStep === 1 && (
           <div className="space-y-6 animate-fadein">
             <div className="text-center mb-4">
-              <h2 className="text-2xl font-bold tracking-tight text-primary-foreground">
+              <h2 className="text-xl font-bold tracking-tight text-primary-foreground">
                 Select Reports
               </h2>
               <p className="mt-1 text-sm text-secondary-foreground">
@@ -655,10 +655,10 @@ export default function ReportsPage() {
                 <div
                   key={template.id}
                   onClick={() => toggleReportSelection(template.id)}
-                  className={`cursor-pointer rounded-3xl border-2 p-6 transition-all ${
+                  className={`cursor-pointer rounded-2xl border p-4 transition-all ${
                     selectedReports.includes(template.id)
-                      ? "border-primary bg-primary/5"
-                      : "border-border bg-white hover:border-secondary-foreground/30"
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                      : "border-border bg-white hover:border-primary/30"
                   }`}
                 >
                   <div className="flex items-start gap-4">
@@ -700,7 +700,7 @@ export default function ReportsPage() {
         {currentStep === 2 && (
           <div className="space-y-6 animate-fadein">
             <div className="text-center mb-4">
-              <h2 className="text-2xl font-bold tracking-tight text-primary-foreground">
+              <h2 className="text-xl font-bold tracking-tight text-primary-foreground">
                 Select Date Range
               </h2>
               <p className="mt-1 text-sm text-secondary-foreground">
@@ -919,7 +919,7 @@ export default function ReportsPage() {
         {currentStep === 3 && (
           <div className="space-y-6 animate-fadein">
             <div className="text-center mb-4">
-              <h2 className="text-2xl font-bold tracking-tight text-primary-foreground">
+              <h2 className="text-xl font-bold tracking-tight text-primary-foreground">
                 Review & Generate
               </h2>
               <p className="mt-1 text-sm text-secondary-foreground">
@@ -928,7 +928,7 @@ export default function ReportsPage() {
             </div>
 
             {/* SUMMARY */}
-            <div className="rounded-3xl border border-border bg-secondary/40 p-6">
+            <div className="rounded-2xl border border-border bg-secondary/40 p-4">
               <h3 className="mb-4 font-bold text-primary-foreground">
                 Report Summary
               </h3>

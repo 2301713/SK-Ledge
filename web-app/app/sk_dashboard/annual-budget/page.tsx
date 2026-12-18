@@ -442,7 +442,7 @@ export default function AnnualBudgetPage() {
   if (isLoading) return <LogoLoader />;
 
   return (
-    <div className="flex min-h-screen flex-col gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary lg:flex-row">
+    <div className="flex min-h-screen flex-col gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary lg:flex-row">
       {currentUser && (
         <SideBar
           userName={currentUser.full_name}

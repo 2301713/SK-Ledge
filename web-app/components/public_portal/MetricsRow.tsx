@@ -40,7 +40,6 @@ export default function MetricsRow({ projects }: { projects: Project[] }) {
           label="Total Projects"
           value={String(total)}
           sub="All barangay records"
-          accent="bg-primary"
           icon={<Layers className="w-4 h-4 text-primary" />}
           delayMs={0}
         />
@@ -49,7 +48,6 @@ export default function MetricsRow({ projects }: { projects: Project[] }) {
           value={String(approved)}
           sub="Approved proposals"
           valueColor="text-success"
-          accent="bg-success"
           icon={<CheckCircle2 className="w-4 h-4 text-success" />}
           delayMs={60}
         />
@@ -58,7 +56,6 @@ export default function MetricsRow({ projects }: { projects: Project[] }) {
           value={String(pending)}
           sub="Awaiting approval"
           valueColor="text-pending"
-          accent="bg-pending"
           icon={<Clock className="w-4 h-4 text-pending" />}
           delayMs={120}
         />
@@ -66,7 +63,6 @@ export default function MetricsRow({ projects }: { projects: Project[] }) {
           label="Total Proposed Budget"
           value={formatBudget(totalBudget)}
           sub="Across all projects"
-          accent="bg-tertiary"
           icon={<Wallet className="w-4 h-4 text-tertiary" />}
           delayMs={180}
         />

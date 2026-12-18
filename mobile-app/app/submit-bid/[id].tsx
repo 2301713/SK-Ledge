@@ -448,7 +448,7 @@ export default function SubmitBidPage() {
             </Text>
 
             <TouchableOpacity
-              className={`items-center justify-center rounded-2xl border-2 border-dashed bg-white p-8 ${
+              className={`items-center justify-center rounded-2xl border border-dashed bg-white p-8 ${
                 selectedFile
                   ? "border-success bg-success/10"
                   : fieldErrors.file

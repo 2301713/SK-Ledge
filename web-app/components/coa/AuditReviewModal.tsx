@@ -237,7 +237,7 @@ export default function AuditReviewModal({
       size="xl"
     >
       {(close) => (
-        <div className="p-6">
+        <div className="p-5">
           <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-secondary-foreground">
@@ -445,10 +445,10 @@ export default function AuditReviewModal({
                 return (
                   <label
                     key={option.status}
-                    className={`cursor-pointer rounded-2xl border-2 p-3 transition ${
+                    className={`cursor-pointer rounded-2xl border p-3 transition ${
                       selected
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:border-secondary-foreground/30"
+                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                        : "border-border hover:border-primary/30"
                     }`}
                   >
                     <input

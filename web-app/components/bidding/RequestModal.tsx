@@ -84,9 +84,9 @@ export default function RequestModal({
           </button>
         </header>
 
-        <form onSubmit={onSubmit} className="p-6">
+        <form onSubmit={onSubmit} className="p-5">
           {requestSubmitted ? (
-            <div className="rounded-2xl border border-success/25 bg-success/[0.07] p-6 text-center">
+            <div className="rounded-2xl border border-success/25 bg-success/[0.07] p-4 text-center">
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-success/10">
                 <CheckCircle2 className="h-6 w-6 text-success" />
               </div>

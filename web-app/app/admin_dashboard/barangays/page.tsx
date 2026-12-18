@@ -277,7 +277,7 @@ export default function AdminBarangaysPage() {
   if (isLoading) return <LogoLoader />;
 
   return (
-    <div className="flex min-h-screen flex-col gap-2 bg-background p-2 sm:gap-4 sm:p-4 lg:flex-row">
+    <div className="flex min-h-screen flex-col gap-2 dashboard-canvas p-2 sm:gap-4 sm:p-4 lg:flex-row">
       {currentUser && (
         <SideBar
           userName={currentUser.full_name}
@@ -440,7 +440,7 @@ export default function AdminBarangaysPage() {
                     key={row.key}
                     className="transition-colors hover:bg-secondary/50"
                   >
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
                           <MapPin className="h-4 w-4" />
@@ -450,15 +450,15 @@ export default function AdminBarangaysPage() {
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 text-primary-foreground">
+                    <td className="px-4 py-2.5 text-primary-foreground">
                       {row.municipality}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-2.5">
                       <span className="rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-bold text-secondary-foreground">
                         {row.district ? `District ${row.district}` : "Unassigned"}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-2.5">
                       <span
                         className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest ${
                           row.isBuiltIn
@@ -469,7 +469,7 @@ export default function AdminBarangaysPage() {
                         {row.isBuiltIn ? "Built-in" : "Registered"}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-right">
+                    <td className="px-4 py-2.5 text-right">
                       {row.row ? (
                         <button
                           type="button"

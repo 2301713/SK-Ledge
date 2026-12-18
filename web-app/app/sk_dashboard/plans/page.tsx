@@ -106,6 +106,7 @@ export default function PlansPage() {
   const [abyipError, setAbyipError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"cbydp" | "abyip" | null>(null);
   const [evidencePpa, setEvidencePpa] = useState<AbyipPpa | null>(null);
+  const [activeTab, setActiveTab] = useState<"cbydp" | "abyip">("cbydp");
 
   const objectiveById = useMemo(
     () => new Map(objectives.map((objective) => [objective.id, objective])),
@@ -262,7 +263,7 @@ export default function PlansPage() {
     : undefined;
 
   return (
-    <div className="flex min-h-screen flex-col gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary lg:flex-row">
+    <div className="flex min-h-screen flex-col gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary lg:flex-row">
       <SideBar
         userName={currentUser.full_name}
         roleType={currentUser.role_type}
@@ -292,9 +293,62 @@ export default function PlansPage() {
           text, and no plan-entry approval or matching rule is inferred.
         </p>
 
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <div
+          role="tablist"
+          aria-label="Plan type"
+          className="inline-flex w-full max-w-md gap-1 rounded-2xl border border-border bg-white p-1.5 shadow-sm"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "cbydp"}
+            onClick={() => setActiveTab("cbydp")}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+              activeTab === "cbydp"
+                ? "bg-primary text-white shadow-[0_6px_16px_-8px_rgba(1,56,168,0.55)]"
+                : "text-secondary-foreground hover:bg-secondary hover:text-primary-foreground"
+            }`}
+          >
+            <BookOpen className="h-4 w-4" />
+            CBYDP
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                activeTab === "cbydp"
+                  ? "bg-white/15 text-white"
+                  : "bg-secondary text-secondary-foreground"
+              }`}
+            >
+              {objectives.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "abyip"}
+            onClick={() => setActiveTab("abyip")}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+              activeTab === "abyip"
+                ? "bg-primary text-white shadow-[0_6px_16px_-8px_rgba(1,56,168,0.55)]"
+                : "text-secondary-foreground hover:bg-secondary hover:text-primary-foreground"
+            }`}
+          >
+            <ListChecks className="h-4 w-4" />
+            ABYIP
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                activeTab === "abyip"
+                  ? "bg-white/15 text-white"
+                  : "bg-secondary text-secondary-foreground"
+              }`}
+            >
+              {ppas.length}
+            </span>
+          </button>
+        </div>
+
+        <div className="space-y-6">
           {/* CBYDP OBJECTIVE FORM */}
-          <Card>
+          <Card className={activeTab === "cbydp" ? "" : "hidden"}>
             <CardHeader
               eyebrow="CBYDP"
               title="Add CBYDP Objective"
@@ -511,7 +565,7 @@ export default function PlansPage() {
           </Card>
 
           {/* ABYIP PPA FORM */}
-          <Card>
+          <Card className={activeTab === "abyip" ? "" : "hidden"}>
             <CardHeader
               eyebrow="ABYIP"
               title="Add ABYIP PPA"
@@ -795,15 +849,15 @@ export default function PlansPage() {
         </div>
 
         {/* SAVED REFERENCES */}
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <Card>
+        <div className="space-y-6">
+          <Card className={activeTab === "cbydp" ? "" : "hidden"}>
             <CardHeader
               eyebrow="CBYDP"
               title={`Saved Objectives (${objectives.length})`}
               subtitle="Recorded CBYDP objectives for your barangay."
             />
             {objectives.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-6 text-center text-xs font-medium text-secondary-foreground">
+              <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-4 text-center text-xs font-medium text-secondary-foreground">
                 No CBYDP objectives recorded yet.
               </p>
             ) : (
@@ -843,14 +897,14 @@ export default function PlansPage() {
             )}
           </Card>
 
-          <Card>
+          <Card className={activeTab === "abyip" ? "" : "hidden"}>
             <CardHeader
               eyebrow="ABYIP"
               title={`Saved PPAs (${ppas.length})`}
               subtitle="Recorded ABYIP PPA references for your barangay."
             />
             {ppas.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-6 text-center text-xs font-medium text-secondary-foreground">
+              <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-4 text-center text-xs font-medium text-secondary-foreground">
                 No ABYIP PPAs recorded yet.
               </p>
             ) : (

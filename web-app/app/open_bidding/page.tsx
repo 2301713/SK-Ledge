@@ -270,14 +270,12 @@ export default function BiddingPortal() {
               icon={<FileText size={20} className="text-primary" />}
               label="ACTIVE SOLICITATIONS"
               value={`${openBidsCount} Projects`}
-              lineColor="bg-primary"
               delayMs={0}
             />
             <StatCard
               icon={<Wallet size={20} className="text-tertiary" />}
               label="TOTAL BUDGET POSTED"
               value={`₱ ${totalBudgetPosted.toLocaleString("en-US")}`}
-              lineColor="bg-tertiary"
               isActive
               delayMs={70}
             />
@@ -286,7 +284,6 @@ export default function BiddingPortal() {
               label="RECENTLY AWARDED"
               value={`${awardedCount} Projects`}
               subtitle="on the ledger"
-              lineColor="bg-success"
               delayMs={140}
             />
           </div>

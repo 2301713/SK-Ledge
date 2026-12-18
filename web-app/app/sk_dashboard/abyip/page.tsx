@@ -377,7 +377,7 @@ export default function ABYIPPage() {
   if (isLoading) return <LogoLoader />;
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-2 bg-background p-2 selection:bg-tertiary selection:text-primary sm:gap-4 sm:p-4">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-2 dashboard-canvas p-2 selection:bg-tertiary selection:text-primary sm:gap-4 sm:p-4">
       {currentUser && (
         <SideBar
           userName={currentUser.full_name}
@@ -427,12 +427,14 @@ export default function ABYIPPage() {
             label="Total Spent"
             value={formatM(onChainAllocated)}
             icon={Receipt}
+            accent="gold"
             trend={`${onChainUtilization}% utilization`}
           />
           <StatCard
             label="Available Funds"
             value={formatM(onChainRemaining)}
             icon={PiggyBank}
+            accent="success"
             trend="Remaining budget"
           />
         </div>
@@ -446,7 +448,7 @@ export default function ABYIPPage() {
           />
 
           {projectSpending.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-6 text-center text-xs font-medium text-secondary-foreground">
+            <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-4 text-center text-xs font-medium text-secondary-foreground">
               No projects recorded for {selectedYear} yet.
             </p>
           ) : (
@@ -520,7 +522,7 @@ export default function ABYIPPage() {
 
           <div className="space-y-3">
             {budgetCeilings.length === 0 && (
-              <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-6 text-center text-xs font-medium text-secondary-foreground">
+              <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-4 text-center text-xs font-medium text-secondary-foreground">
                 No projects or expenses recorded for {selectedYear} yet.
               </p>
             )}

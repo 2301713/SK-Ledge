@@ -209,7 +209,7 @@ export default function AllocationsPage() {
   if (isLoading) return <LogoLoader />;
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row gap-4 bg-background p-4 selection:bg-tertiary selection:text-primary">
+    <div className="flex min-h-screen flex-col lg:flex-row gap-4 dashboard-canvas p-4 selection:bg-tertiary selection:text-primary">
       {currentUser && (
         <SideBar
           userName={currentUser.full_name}
@@ -231,6 +231,7 @@ export default function AllocationsPage() {
             label="Barangay"
             value={barangay ?? "Not assigned"}
             icon={Landmark}
+            accent="information"
             trend="Your allocation scope"
           />
           <StatCard
@@ -244,12 +245,14 @@ export default function AllocationsPage() {
             label="Ceiling"
             value={ceilingPeso > 0 ? formatPeso(ceilingPeso) : "Not set"}
             icon={Sliders}
+            accent="gold"
             trend="Live allocation cap"
           />
           <StatCard
             label="Remaining"
             value={ceilingPeso > 0 ? formatPeso(remainingPeso) : "—"}
             icon={PiggyBank}
+            accent="success"
             trend="Headroom before the cap"
           />
         </div>
@@ -301,11 +304,11 @@ export default function AllocationsPage() {
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-border text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
                   <tr>
-                    <th className="px-5 py-3.5">Date</th>
-                    <th className="px-5 py-3.5">Program / Purpose</th>
-                    <th className="px-5 py-3.5">Amount</th>
-                    <th className="px-5 py-3.5">Ledger</th>
-                    <th className="px-5 py-3.5">Evidence</th>
+                    <th className="px-4 py-2.5">Date</th>
+                    <th className="px-4 py-2.5">Program / Purpose</th>
+                    <th className="px-4 py-2.5">Amount</th>
+                    <th className="px-4 py-2.5">Ledger</th>
+                    <th className="px-4 py-2.5">Evidence</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -317,18 +320,18 @@ export default function AllocationsPage() {
                       }
                       className="transition-colors hover:bg-secondary/50"
                     >
-                      <td className="whitespace-nowrap px-5 py-4 text-xs font-semibold text-secondary-foreground">
+                      <td className="whitespace-nowrap px-4 py-2.5 text-xs font-semibold text-secondary-foreground">
                         {formatDate(record.created_at)}
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-4 py-2.5">
                         <p className="font-bold text-primary-foreground">
                           {record.purpose || "Untitled allocation"}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-5 py-4 font-black text-primary">
+                      <td className="whitespace-nowrap px-4 py-2.5 font-black text-primary">
                         {formatPeso(Number(record.amount) / 100)}
                       </td>
-                      <td className="whitespace-nowrap px-5 py-4">
+                      <td className="whitespace-nowrap px-4 py-2.5">
                         {record.blockchain_tx_hash ? (
                           <a
                             href={`https://sepolia.etherscan.io/tx/${record.blockchain_tx_hash}`}
@@ -345,7 +348,7 @@ export default function AllocationsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-5 py-4">
+                      <td className="whitespace-nowrap px-4 py-2.5">
                         {getEvidenceTarget(record) ? (
                           <button
                             type="button"

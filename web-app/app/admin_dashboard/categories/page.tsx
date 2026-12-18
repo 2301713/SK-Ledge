@@ -204,7 +204,7 @@ export default function AdminCategoriesPage() {
   if (isLoading) return <LogoLoader />;
 
   return (
-    <div className="flex min-h-screen flex-col gap-2 bg-background p-2 sm:gap-4 sm:p-4 lg:flex-row">
+    <div className="flex min-h-screen flex-col gap-2 dashboard-canvas p-2 sm:gap-4 sm:p-4 lg:flex-row">
       {currentUser && (
         <SideBar
           userName={currentUser.full_name}
