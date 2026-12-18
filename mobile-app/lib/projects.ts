@@ -11,6 +11,42 @@ export interface PageOptions {
   offset?: number;
 }
 
+export interface OpenProjectsPageOptions extends PageOptions {
+  search?: string;
+  category?: string | null;
+}
+
+export const ALL_CATEGORIES = "All";
+
+const PROJECT_SEARCH_COLUMNS = [
+  "name",
+  "location",
+  "barangay",
+  "category",
+] as const;
+
+const normalizeSearchTerm = (value: string) =>
+  value
+    .replace(/[\u0000-\u001F\u007F]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+
+const escapeLikePattern = (value: string) =>
+  value.replace(/[\\%_*]/g, "\\$&");
+
+const escapePostgrestQuotedValue = (value: string) =>
+  value.replace(/[\\"]/g, "\\$&");
+
+export function buildProjectSearchFilter(search: string | null | undefined) {
+  const term = normalizeSearchTerm(search ?? "");
+  if (!term) return null;
+
+  const pattern = escapePostgrestQuotedValue(`%${escapeLikePattern(term)}%`);
+  return PROJECT_SEARCH_COLUMNS.map(
+    (column) => `${column}.ilike."${pattern}"`,
+  ).join(",");
+}
+
 export type BidStatusGroup = "Pending" | "Won" | "Lost" | "Withdrawn";
 export const BID_TABS = ["All", "Pending", "Won", "Lost"] as const;
 export type BidTab = (typeof BID_TABS)[number];
@@ -165,19 +201,31 @@ export const toProject = (row: ProjectRow): Project => {
 export { getErrorMessage } from "@/lib/errors";
 
 export async function fetchOpenProjectsPage(
-  options: PageOptions = {},
+  options: OpenProjectsPageOptions = {},
 ): Promise<{ projects: Project[]; hasMore: boolean }> {
   const limit = options.limit ?? PROJECTS_PAGE_SIZE;
   const offset = options.offset ?? 0;
+  const searchFilter = buildProjectSearchFilter(options.search);
+  const category = options.category?.trim();
 
-  // Fetch one extra row so hasMore reflects the database, not the client-side
-  // deadline filter below.
-  const { data, error } = await supabase
+  let query = supabase
     .from("projects")
     .select("*")
     .eq("status", "Approved")
     .eq("is_open_for_bidding", true)
-    .not("bid_deadline", "is", null)
+    .not("bid_deadline", "is", null);
+
+  if (searchFilter) {
+    query = query.or(searchFilter);
+  }
+
+  if (category && category !== ALL_CATEGORIES) {
+    query = query.eq("category", category);
+  }
+
+  // Fetch one extra row so hasMore reflects the database, not the client-side
+  // deadline filter below. Filters run before range pagination on the server.
+  const { data, error } = await query
     .order("bid_deadline", { ascending: true, nullsFirst: false })
     .order("id", { ascending: true })
     .range(offset, offset + limit);
@@ -190,6 +238,24 @@ export async function fetchOpenProjectsPage(
     projects: rows.slice(0, limit).map(toProject).filter((p) => p.acceptingBids),
     hasMore: rows.length > limit,
   };
+}
+
+export async function fetchProjectCategories(): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("categories")
+    .select("name")
+    .eq("kind", "project")
+    .order("name", { ascending: true });
+
+  if (error) throw new Error(error.message);
+
+  return Array.from(
+    new Set(
+      ((data ?? []) as { name?: string | null }[])
+        .map((row) => (row.name ?? "").trim())
+        .filter((name) => name.length > 0),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
 }
 
 export async function fetchOpenProjects(

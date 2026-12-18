@@ -19,7 +19,11 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./test-utils/screen-setup.ts"],
-    include: ["app/**/*.test.tsx", "components/**/*.test.tsx"],
+    include: [
+      "app/**/*.test.tsx",
+      "components/**/*.test.tsx",
+      "tests/**/*.test.tsx",
+    ],
     exclude: ["node_modules/**", "dist/**"],
   },
 });
