@@ -12,6 +12,16 @@ const sql = readFileSync(
   "utf8",
 );
 
+const mergeSql = readFileSync(
+  join(
+    process.cwd(),
+    "supabase",
+    "migrations",
+    "20261219110000_merge_report_archive_links.sql",
+  ),
+  "utf8",
+);
+
 describe("generated report archives migration", () => {
   it("adds archive metadata and optional source-record links", () => {
     expect(sql).toMatch(/create table if not exists public\.report_archives/i);
@@ -68,5 +78,29 @@ describe("generated report archives migration", () => {
     expect(sql).toMatch(/revoke all on function public\.archive_generated_report/i);
     expect(sql).toMatch(/grant execute on function public\.archive_generated_report/i);
     expect(sql).toMatch(/to service_role;/i);
+  });
+});
+
+describe("report archive links merge migration", () => {
+  it("stores linked project and expense IDs on report_archives and backfills them", () => {
+    expect(mergeSql).toMatch(/alter table public\.report_archives/i);
+    expect(mergeSql).toMatch(/add column if not exists project_ids bigint\[\] not null default '\{\}'::bigint\[\]/i);
+    expect(mergeSql).toMatch(/add column if not exists expense_ids uuid\[\] not null default '\{\}'::uuid\[\]/i);
+    expect(mergeSql).toMatch(/update public\.report_archives ra/i);
+    expect(mergeSql).toMatch(/from public\.report_archive_links l/i);
+    expect(mergeSql).toMatch(/drop table if exists public\.report_archive_links/i);
+    expect(mergeSql).toMatch(/drop function if exists public\.validate_report_archive_link/i);
+  });
+
+  it("validates linked IDs on the archive row and saves them in the RPC", () => {
+    expect(mergeSql).toMatch(/create or replace function public\.validate_report_archive/i);
+    expect(mergeSql).toMatch(/foreach v_project_id in array coalesce\(new\.project_ids/i);
+    expect(mergeSql).toMatch(/foreach v_expense_id in array coalesce\(new\.expense_ids/i);
+    expect(mergeSql).toMatch(/REPORT_ARCHIVE_LINK_TARGET_NOT_FOUND/);
+    expect(mergeSql).toMatch(/REPORT_ARCHIVE_LINK_BARANGAY_MISMATCH/);
+    expect(mergeSql).toMatch(/REPORT_ARCHIVE_LINK_NOT_SOURCE/);
+    expect(mergeSql).toMatch(/create or replace function public\.archive_generated_report/i);
+    expect(mergeSql).toMatch(/project_ids,\s*expense_ids/i);
+    expect(mergeSql).not.toMatch(/insert into public\.report_archive_links/i);
   });
 });

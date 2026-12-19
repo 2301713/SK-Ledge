@@ -558,6 +558,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const recordedAt = new Date().toISOString();
     const insertPayload: Record<string, unknown> = {
       user_id: user.id,
       blockchain_tx_hash: transactionHash,
@@ -566,7 +567,7 @@ export async function POST(req: NextRequest) {
       barangay: canonicalBarangay,
       amount,
       purpose,
-      created_at: new Date().toISOString(),
+      created_at: recordedAt,
       blockchain_record_id: matchingRecordId,
     };
 
@@ -576,6 +577,14 @@ export async function POST(req: NextRequest) {
 
     if (type === "expense" && expenseCategory) {
       insertPayload.category = expenseCategory;
+    }
+
+    if (type === "expense" && expenseDetails) {
+      insertPayload.expense_date = expenseDetails.expense_date;
+      insertPayload.payment_date = expenseDetails.payment_date;
+      insertPayload.payment_reference = expenseDetails.payment_reference;
+      insertPayload.payment_recorded_by = user.id;
+      insertPayload.payment_recorded_at = recordedAt;
     }
 
     const recoveryPayload: Record<string, unknown> = {
@@ -657,77 +666,27 @@ export async function POST(req: NextRequest) {
         code: insertError.code,
       });
 
+      const detailsMapped =
+        type === "expense" &&
+        expenseDetails &&
+        (insertError.code === "23514" ||
+          insertError.code === "23503" ||
+          (insertError.message ?? "").includes("EXPENSE_DETAIL_DATE_IN_FUTURE"))
+          ? expensePaymentDetailsWriteError(insertError)
+          : null;
+
       await queueRecovery(insertError.message);
 
-      return errorResponse("Failed to insert record into database.", 500);
-    }
-
-    let savedDetails: ValidatedExpenseDetails | null = null;
-
-    if (type === "expense" && expenseDetails) {
-      const expenseId =
-        typeof insertedData?.id === "string" ? insertedData.id : null;
-      const detailsPayload = {
-        expense_id: expenseId,
-        recorded_by: user.id,
-        expense_date: expenseDetails.expense_date,
-        payment_date: expenseDetails.payment_date,
-        payment_reference: expenseDetails.payment_reference,
-      };
-
-      const { error: detailsError } = await supabaseAdmin
-        .from("expense_payment_details")
-        .insert(detailsPayload);
-
-      if (detailsError || !expenseId) {
-        if (detailsError) {
-          console.error("Failed to save expense payment details.", {
-            code: detailsError.code,
-          });
-        }
-
-        // Roll back the expense row so the recovery queue can replay the
-        // full record without creating a duplicate transaction hash.
-        const { error: rollbackError } = await supabaseAdmin
-          .from("expenses")
-          .delete()
-          .eq("id", insertedData?.id ?? "");
-
-        if (rollbackError) {
-          console.error("Failed to roll back expense after details failure.", {
-            code: rollbackError.code,
-          });
-          return errorResponse(
-            "Failed to save expense payment details and could not roll back the expense record. Contact an administrator.",
-            500,
-          );
-        }
-
-        const mapped = detailsError
-          ? expensePaymentDetailsWriteError(detailsError)
-          : { error: "Failed to save the expense payment details.", status: 500 };
-
-        await queueRecovery(detailsError?.message || mapped.error);
-
-        return errorResponse(mapped.error, mapped.status);
-      }
-
-      savedDetails = expenseDetails;
+      return errorResponse(
+        detailsMapped?.error ?? "Failed to insert record into database.",
+        detailsMapped?.status ?? 500,
+      );
     }
 
     return NextResponse.json(
       {
         message: "Record synchronized and verified successfully.",
-        data: {
-          ...insertedData,
-          ...(savedDetails
-            ? {
-                expense_date: savedDetails.expense_date,
-                payment_date: savedDetails.payment_date,
-                payment_reference: savedDetails.payment_reference,
-              }
-            : {}),
-        },
+        data: insertedData,
       },
       { status: 201 },
     );

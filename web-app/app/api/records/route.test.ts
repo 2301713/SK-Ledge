@@ -285,14 +285,11 @@ describe("GET /api/records expense payment details", () => {
           amount: 100000,
           created_at: "2026-03-01T00:00:00.000Z",
           barangay: "Adia, Agoncillo",
-        },
-      ],
-      expense_payment_details: [
-        {
-          expense_id: "expense-1",
           expense_date: "2026-02-20",
           payment_date: "2026-02-25",
           payment_reference: "Check No. 001234",
+          payment_recorded_by: "user-1",
+          payment_recorded_at: "2026-03-01T00:00:00.000Z",
         },
       ],
     };
@@ -306,13 +303,10 @@ describe("GET /api/records expense payment details", () => {
       payment_date: "2026-02-25",
       payment_reference: "Check No. 001234",
     });
-    expect(mocks.selects).toEqual(
-      expect.arrayContaining([
-        {
-          table: "expense_payment_details",
-          columns: "expense_id, expense_date, payment_date, payment_reference",
-        },
-      ]),
+    expect(body.data[0]).not.toHaveProperty("payment_recorded_by");
+    expect(body.data[0]).not.toHaveProperty("payment_recorded_at");
+    expect(mocks.selects.some((s) => s.table === "expense_payment_details")).toBe(
+      false,
     );
   });
 
@@ -332,14 +326,11 @@ describe("GET /api/records expense payment details", () => {
           amount: 100000,
           created_at: "2026-03-01T00:00:00.000Z",
           barangay: "Adia, Agoncillo",
-        },
-      ],
-      expense_payment_details: [
-        {
-          expense_id: "expense-1",
           expense_date: "2026-02-20",
           payment_date: "2026-02-25",
           payment_reference: "Check No. 001234",
+          payment_recorded_by: "user-1",
+          payment_recorded_at: "2026-03-01T00:00:00.000Z",
         },
       ],
     };
@@ -350,9 +341,11 @@ describe("GET /api/records expense payment details", () => {
     expect(body.data[0]).not.toHaveProperty("expense_date");
     expect(body.data[0]).not.toHaveProperty("payment_date");
     expect(body.data[0]).not.toHaveProperty("payment_reference");
+    expect(body.data[0]).not.toHaveProperty("payment_recorded_by");
+    expect(body.data[0]).not.toHaveProperty("payment_recorded_at");
   });
 
-  it("never queries payment details for public scope", async () => {
+  it("never returns payment details for public scope", async () => {
     mocks.tableData = {
       allocations: [],
       awards: [],
@@ -361,6 +354,9 @@ describe("GET /api/records expense payment details", () => {
           amount: 100000,
           created_at: "2026-03-01T00:00:00.000Z",
           barangay: "Adia, Agoncillo",
+          expense_date: "2026-02-20",
+          payment_date: "2026-02-25",
+          payment_reference: "Check No. 001234",
         },
       ],
     };
@@ -368,9 +364,8 @@ describe("GET /api/records expense payment details", () => {
     const { status, body } = await call("?scope=public");
 
     expect(status).toBe(200);
+    expect(body.data[0]).not.toHaveProperty("expense_date");
+    expect(body.data[0]).not.toHaveProperty("payment_date");
     expect(body.data[0]).not.toHaveProperty("payment_reference");
-    expect(mocks.selects.some((s) => s.table === "expense_payment_details")).toBe(
-      false,
-    );
   });
 });

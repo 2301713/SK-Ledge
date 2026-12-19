@@ -734,16 +734,19 @@ describe("POST /api/sync-record expense payment details", () => {
     expect(responseBody.data.payment_date).toBeNull();
     expect(responseBody.data.payment_reference).toBeNull();
 
-    const details = db().inserted.find(
-      (entry) => entry.table === "expense_payment_details",
+    const expense = db().inserted.find(
+      (entry) => entry.table === "expenses",
     );
-    expect(details?.rows[0]).toMatchObject({
-      expense_id: "mock-expenses-1",
-      recorded_by: USER_ID,
+    expect(expense?.rows[0]).toMatchObject({
       expense_date: "2026-12-01",
       payment_date: null,
       payment_reference: null,
+      payment_recorded_by: USER_ID,
     });
+    expect(typeof expense?.rows[0].payment_recorded_at).toBe("string");
+    expect(
+      db().inserted.some((entry) => entry.table === "expense_payment_details"),
+    ).toBe(false);
   });
 
   it("persists supplied payment date and trimmed reference", async () => {
@@ -758,10 +761,10 @@ describe("POST /api/sync-record expense payment details", () => {
     expect(responseBody.data.payment_date).toBe("2026-12-05");
     expect(responseBody.data.payment_reference).toBe("Check No. 001234");
 
-    const details = db().inserted.find(
-      (entry) => entry.table === "expense_payment_details",
+    const expense = db().inserted.find(
+      (entry) => entry.table === "expenses",
     );
-    expect(details?.rows[0]).toMatchObject({
+    expect(expense?.rows[0]).toMatchObject({
       payment_date: "2026-12-05",
       payment_reference: "Check No. 001234",
     });
@@ -832,10 +835,10 @@ describe("POST /api/sync-record expense payment details", () => {
     expect(responseBody.error).toContain("only valid for expense records");
   });
 
-  it("rolls back the expense and queues recovery when details fail to save", async () => {
-    db().errors["expense_payment_details:insert"] = {
+  it("queues recovery with expense details when the insert fails", async () => {
+    db().errors["expenses:insert"] = {
       code: "XX000",
-      message: "details boom",
+      message: "insert boom",
     };
 
     const { status, body: responseBody } = await call(
@@ -843,28 +846,15 @@ describe("POST /api/sync-record expense payment details", () => {
     );
 
     expect(status).toBe(500);
-    expect(responseBody.error).toBe("Failed to save the expense payment details.");
-    expect(db().deleted).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          table: "expenses",
-          filters: expect.arrayContaining([
-            expect.objectContaining({
-              column: "id",
-              value: "mock-expenses-1",
-              mode: "eq",
-            }),
-          ]),
-        }),
-      ]),
-    );
+    expect(responseBody.error).toBe("Failed to insert record into database.");
+    expect(db().deleted).toEqual([]);
 
     const failure = db().upserted.find(
       (entry) => entry.table === "blockchain_sync_failures",
     );
     expect(failure?.row).toMatchObject({
       record_type: "expense",
-      last_error: "details boom",
+      last_error: "insert boom",
       payload: {
         expense_date: "2026-12-01",
         payment_reference: "Check 001",
@@ -872,21 +862,8 @@ describe("POST /api/sync-record expense payment details", () => {
     });
   });
 
-  it("reports a rollback failure explicitly", async () => {
-    db().errors["expense_payment_details:insert"] = {
-      code: "XX000",
-      message: "details boom",
-    };
-    db().errors["expenses:delete"] = { code: "XX000", message: "delete boom" };
-
-    const { status, body: responseBody } = await call(payload());
-
-    expect(status).toBe(500);
-    expect(responseBody.error).toContain("could not roll back");
-  });
-
   it("maps a database constraint failure for details to a 400 error", async () => {
-    db().errors["expense_payment_details:insert"] = {
+    db().errors["expenses:insert"] = {
       code: "23514",
       message: "constraint violation",
     };

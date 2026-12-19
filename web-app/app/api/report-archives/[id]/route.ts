@@ -105,7 +105,7 @@ export async function GET(
     const { data: archive, error: archiveError } = await admin
       .from("report_archives")
       .select(
-        "id, document_id, report_kind, period_start, period_end, include_receipts, barangay, uploaded_by, recorded_at",
+        "id, document_id, report_kind, period_start, period_end, include_receipts, barangay, uploaded_by, recorded_at, project_ids, expense_ids",
       )
       .eq("id", id)
       .maybeSingle();
@@ -164,27 +164,19 @@ export async function GET(
       );
     }
 
-    const { data: linkRows, error: linksError } = await admin
-      .from("report_archive_links")
-      .select("report_archive_id, project_id, expense_id")
-      .eq("report_archive_id", id);
-
-    if (linksError) {
-      console.error("Failed to load archived report links.", {
-        code: linksError.code,
-      });
-      return errorResponse("Failed to load archived report links.", 500);
-    }
-
-    const links = { projectIds: [] as number[], expenseIds: [] as string[] };
-    for (const link of (linkRows ?? []) as Record<string, unknown>[]) {
-      if (link.project_id !== null && link.project_id !== undefined) {
-        links.projectIds.push(Number(link.project_id));
-      }
-      if (typeof link.expense_id === "string") {
-        links.expenseIds.push(link.expense_id);
-      }
-    }
+    const links = {
+      projectIds: Array.isArray(archive.project_ids)
+        ? archive.project_ids
+            .map((projectId) => Number(projectId))
+            .filter((projectId) => Number.isFinite(projectId))
+        : [],
+      expenseIds: Array.isArray(archive.expense_ids)
+        ? archive.expense_ids.filter(
+            (expenseId): expenseId is string =>
+              typeof expenseId === "string" && expenseId.length > 0,
+          )
+        : [],
+    };
 
     return NextResponse.json({
       data: {

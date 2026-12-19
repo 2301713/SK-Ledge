@@ -298,10 +298,11 @@ export async function GET(req: NextRequest) {
       })
       .slice(0, limit);
 
-    // Off-chain expense date and payment details are attached only for the
-    // authenticated view of approved authorized roles. SK roles were already
-    // scoped to their own barangay above; oversight roles keep cross-barangay
-    // read access. The public projection never includes these fields.
+    // Off-chain expense date and payment details live on the expense row and
+    // are exposed only for the authenticated view of approved authorized
+    // roles. SK roles were already scoped to their own barangay above;
+    // oversight roles keep cross-barangay read access. The public projection
+    // never selects these columns, and other roles must not see them either.
     const canViewExpenseDetails =
       !isPublicScope &&
       Boolean(viewerProfile?.approval_status === "approved") &&
@@ -309,73 +310,27 @@ export async function GET(req: NextRequest) {
         viewerProfile?.role_type ?? "",
       );
 
-    if (canViewExpenseDetails) {
-      const expenseIds = [
-        ...new Set(
-          records
-            .filter(
-              (record) =>
-                record.record_type === "expense" &&
-                typeof record.id === "string",
-            )
-            .map((record) => record.id as string),
-        ),
-      ];
+    for (const record of records) {
+      if (record.record_type !== "expense") continue;
+      const fields = record as Record<string, unknown>;
 
-      if (expenseIds.length > 0) {
-        const { data: detailRows, error: detailError } = await readClient
-          .from("expense_payment_details")
-          .select(
-            "expense_id, expense_date, payment_date, payment_reference",
-          )
-          .in("expense_id", expenseIds);
-
-        if (detailError) {
-          console.error("Failed to read expense payment details.", {
-            code: detailError.code,
-          });
-          return errorResponse(
-            "Failed to read expense payment details.",
-            500,
-          );
-        }
-
-        const detailsByExpense = new Map<
-          string,
-          {
-            expense_date?: string | null;
-            payment_date?: string | null;
-            payment_reference?: string | null;
-          }
-        >();
-
-        for (const row of detailRows ?? []) {
-          const expenseId = String(row.expense_id ?? "");
-          if (!expenseId) continue;
-          detailsByExpense.set(expenseId, {
-            expense_date:
-              typeof row.expense_date === "string" ? row.expense_date : null,
-            payment_date:
-              typeof row.payment_date === "string" ? row.payment_date : null,
-            payment_reference:
-              typeof row.payment_reference === "string"
-                ? row.payment_reference
-                : null,
-          });
-        }
-
-        for (const record of records) {
-          if (record.record_type !== "expense") continue;
-          const details =
-            typeof record.id === "string"
-              ? detailsByExpense.get(record.id)
-              : undefined;
-          if (!details) continue;
-          record.expense_date = details.expense_date ?? null;
-          record.payment_date = details.payment_date ?? null;
-          record.payment_reference = details.payment_reference ?? null;
-        }
+      if (canViewExpenseDetails) {
+        fields.expense_date =
+          typeof fields.expense_date === "string" ? fields.expense_date : null;
+        fields.payment_date =
+          typeof fields.payment_date === "string" ? fields.payment_date : null;
+        fields.payment_reference =
+          typeof fields.payment_reference === "string"
+            ? fields.payment_reference
+            : null;
+      } else {
+        delete fields.expense_date;
+        delete fields.payment_date;
+        delete fields.payment_reference;
       }
+
+      delete fields.payment_recorded_by;
+      delete fields.payment_recorded_at;
     }
 
     return NextResponse.json({

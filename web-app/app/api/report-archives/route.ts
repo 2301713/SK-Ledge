@@ -776,7 +776,7 @@ export async function GET(req: NextRequest) {
     let query = admin
       .from("report_archives")
       .select(
-        "id, document_id, report_kind, period_start, period_end, include_receipts, barangay, uploaded_by, recorded_at",
+        "id, document_id, report_kind, period_start, period_end, include_receipts, barangay, uploaded_by, recorded_at, project_ids, expense_ids",
       )
       .order("recorded_at", { ascending: false })
       .limit(ARCHIVE_LIST_LIMIT);
@@ -810,10 +810,6 @@ export async function GET(req: NextRequest) {
           .filter((id): id is string => typeof id === "string" && id.length > 0),
       ),
     ];
-    const archiveIds = rows
-      .map((row) => row.id)
-      .filter((id): id is string => typeof id === "string" && id.length > 0);
-
     const documentsById = new Map<string, Record<string, unknown>>();
     if (documentIds.length > 0) {
       const { data: documentRows, error: documentsError } = await admin
@@ -833,46 +829,20 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const linksByArchive = new Map<
-      string,
-      { projectIds: number[]; expenseIds: string[] }
-    >();
-    if (archiveIds.length > 0) {
-      const { data: linkRows, error: linksError } = await admin
-        .from("report_archive_links")
-        .select("report_archive_id, project_id, expense_id")
-        .in("report_archive_id", archiveIds);
-
-      if (linksError) {
-        console.error("Failed to load archived report links.", {
-          code: linksError.code,
-        });
-        return errorResponse("Failed to load archived report links.", 500);
-      }
-
-      for (const link of (linkRows ?? []) as Record<string, unknown>[]) {
-        const key = typeof link.report_archive_id === "string"
-          ? link.report_archive_id
-          : "";
-        if (!key) continue;
-        const entry = linksByArchive.get(key) ?? {
-          projectIds: [],
-          expenseIds: [],
-        };
-        if (link.project_id !== null && link.project_id !== undefined) {
-          entry.projectIds.push(Number(link.project_id));
-        }
-        if (typeof link.expense_id === "string") {
-          entry.expenseIds.push(link.expense_id);
-        }
-        linksByArchive.set(key, entry);
-      }
-    }
-
     const data = rows.map((row) => {
       const archiveId = String(row.id ?? "");
       const documentId = String(row.document_id ?? "");
       const doc = documentsById.get(documentId);
+      const projectIds = Array.isArray(row.project_ids)
+        ? row.project_ids
+            .map((id) => Number(id))
+            .filter((id) => Number.isFinite(id))
+        : [];
+      const expenseIds = Array.isArray(row.expense_ids)
+        ? row.expense_ids.filter(
+            (id): id is string => typeof id === "string" && id.length > 0,
+          )
+        : [];
       return {
         id: archiveId,
         documentId,
@@ -893,10 +863,7 @@ export async function GET(req: NextRequest) {
               createdAt: doc.created_at,
             }
           : null,
-        links: linksByArchive.get(archiveId) ?? {
-          projectIds: [],
-          expenseIds: [],
-        },
+        links: { projectIds, expenseIds },
         url: `/api/documents/${documentId}`,
       };
     });

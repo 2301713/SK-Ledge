@@ -13,8 +13,6 @@ const mocks = vi.hoisted(() => ({
   archiveError: null as { code?: string } | null,
   document: null as Record<string, unknown> | null,
   documentError: null as { code?: string } | null,
-  links: [] as Record<string, unknown>[],
-  linksError: null as { code?: string } | null,
 }));
 
 vi.mock("@supabase/supabase-js", () => {
@@ -38,19 +36,6 @@ vi.mock("@supabase/supabase-js", () => {
     return builder;
   };
 
-  const linksBuilder: Record<string, unknown> = {
-    select: () => linksBuilder,
-    eq: () => linksBuilder,
-    then: (
-      onFulfilled: (value: unknown) => unknown,
-      onRejected?: (reason: unknown) => unknown,
-    ) =>
-      Promise.resolve({ data: mocks.links, error: mocks.linksError }).then(
-        onFulfilled,
-        onRejected,
-      ),
-  };
-
   return {
     createClient: () => ({
       from: (table: string) => {
@@ -67,7 +52,6 @@ vi.mock("@supabase/supabase-js", () => {
             error: mocks.documentError,
           }));
         }
-        if (table === "report_archive_links") return linksBuilder;
         return makeSingleBuilder(() => ({ data: null, error: null }));
       },
     }),
@@ -122,6 +106,8 @@ beforeEach(() => {
     barangay: "Adia, Agoncillo",
     uploaded_by: "treasurer-1",
     recorded_at: "2026-12-17T02:00:00.000Z",
+    project_ids: [5],
+    expense_ids: [EXPENSE_ID],
   };
   mocks.archiveError = null;
   mocks.document = {
@@ -133,11 +119,6 @@ beforeEach(() => {
     created_at: "2026-12-17T02:00:00.000Z",
   };
   mocks.documentError = null;
-  mocks.links = [
-    { report_archive_id: ARCHIVE_ID, project_id: 5, expense_id: null },
-    { report_archive_id: ARCHIVE_ID, project_id: null, expense_id: EXPENSE_ID },
-  ];
-  mocks.linksError = null;
 });
 
 describe("GET /api/report-archives/[id]", () => {
