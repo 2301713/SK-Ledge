@@ -122,7 +122,7 @@ describe("validateProjectDecisionPayload", () => {
         ...validPayload,
         approval_remarks: "",
       }),
-    ).toMatchObject({ error: expect.stringContaining("Approval remarks") });
+    ).toMatchObject({ error: expect.stringContaining("Decision remarks") });
 
     expect(
       validateProjectDecisionPayload("reject", {

@@ -90,8 +90,11 @@ npm run e2e:base-sepolia
 `e2e:base-sepolia` writes `base-sepolia-e2e-evidence.json` and needs
 `E2E_BARANGAY` set to a registered canonical barangay. Both evidence files are
 ignored by Git. Do not point these scripts at an existing shared contract.
-The web app still defaults to Sepolia; connecting the app to Base Sepolia is a
-separate change.
+The web app is configured for Base Sepolia testing in
+`web-app/lib/chainConfig.ts`. Confirm the app and contract use the same
+dedicated test deployment before app-level E2E; this is not a Base Mainnet
+deployment. See [`E2E-TESTING.md`](../E2E-TESTING.md) for the full app test and
+read-only migration-verification procedure.
 
 ## Automated Sepolia journey
 

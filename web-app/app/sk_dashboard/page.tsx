@@ -241,8 +241,9 @@ export default function SKDashboard() {
                 <span className="text-tertiary">!</span>
               </h1>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/75">
-                {today} · {pendingCount} project(s) awaiting official approval
-                and {approvedCount} approved or beyond.
+                {today} · {pendingCount} project(s) awaiting a recorded SK
+                Council decision and {approvedCount} with a recorded Approved
+                decision or beyond.
               </p>
             </div>
             <div className="flex items-center gap-3 self-start rounded-2xl border border-white/15 bg-white/10 p-3 pr-5 backdrop-blur-sm lg:self-auto">

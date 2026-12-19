@@ -36,6 +36,13 @@ describe("canRecordProjectDecision", () => {
 });
 
 describe("biddingAvailability", () => {
+  it("describes the bidding gate as a recorded SK Council decision", () => {
+    expect(BIDDING_NOT_APPROVED_MESSAGE).toContain(
+      "recorded Approved SK Council decision",
+    );
+    expect(BIDDING_NOT_APPROVED_MESSAGE).not.toMatch(/officially approved/i);
+  });
+
   it("allows an approved project that is open with a future deadline", () => {
     expect(biddingAvailability(approvedOpen, NOW)).toEqual({
       allowed: true,

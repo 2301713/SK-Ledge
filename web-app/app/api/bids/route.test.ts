@@ -321,7 +321,7 @@ describe("POST /api/bids project eligibility", () => {
 
     expect(status).toBe(409);
     expect(body.error).toContain(
-      "Bidding is available only after the project is approved",
+      "Bidding is available only after a recorded Approved SK Council decision",
     );
   });
 
@@ -334,10 +334,17 @@ describe("POST /api/bids project eligibility", () => {
 
       expect(responseStatus).toBe(409);
       expect(body.error).toBe(
-        "This project has not been officially approved for bidding.",
+        "This project does not have a recorded Approved SK Council decision for bidding.",
       );
     },
   );
+
+  it("allows a bid without any COA review record for the project", async () => {
+    const { status } = await call(validBody());
+
+    expect(status).toBe(201);
+    expect(db().rows.expense_audits ?? []).toHaveLength(0);
+  });
 
   it("returns 409 when an approved project has no bidding deadline", async () => {
     db().rows.projects[0].bid_deadline = null;

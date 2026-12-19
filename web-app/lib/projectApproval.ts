@@ -11,7 +11,7 @@ export const PROJECT_STATUS = {
 export const PROJECT_APPROVER_ROLE = "SK_Chairperson";
 
 export const BIDDING_NOT_APPROVED_MESSAGE =
-  "This project has not been officially approved for bidding.";
+  "This project does not have a recorded Approved SK Council decision for bidding.";
 
 export interface ProjectBiddingFields {
   status?: string | null;
@@ -37,7 +37,8 @@ export const canPublishForBidding = (project: ProjectBiddingFields) =>
 
 /**
  * Approved-only bidding gate shared by the SK projects UI, the public board,
- * and /api/bids. A project needs approval, an open flag, and a future deadline.
+ * and /api/bids. A project needs a recorded Approved SK Council decision, an
+ * open flag, and a future deadline. COA review is not part of this gate.
  */
 export function biddingAvailability(
   project: ProjectBiddingFields,
@@ -51,7 +52,7 @@ export function biddingAvailability(
     return {
       allowed: false,
       reason:
-        "Bidding is available only after the project is approved and opened for bidding.",
+        "Bidding is available only after a recorded Approved SK Council decision and after the project is opened for bidding.",
     };
   }
 

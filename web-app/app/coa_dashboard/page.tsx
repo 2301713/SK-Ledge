@@ -19,6 +19,7 @@ import StatCard from "@/components/dashboard/ui/StatCard";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
 import TablePager from "@/components/dashboard/ui/TablePager";
 import CeilingHistoryModal from "@/components/ceiling/CeilingHistoryModal";
+import CoaReviewNotice from "@/components/coa/CoaReviewNotice";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/lib/useAuthStore";
@@ -418,6 +419,8 @@ export default function COADashboard() {
           }}
         />
 
+        <CoaReviewNotice />
+
         {/* STAT ROW */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
           <StatCard
@@ -433,7 +436,7 @@ export default function COADashboard() {
             value={isRecordsLoading ? "—" : pendingDisbursementCount}
             icon={FileText}
             accent="information"
-            trend="Awaiting audit review"
+            trend="Awaiting COA review record"
           />
           <StatCard
             label="Urgent Flags"

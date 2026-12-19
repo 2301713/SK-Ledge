@@ -559,10 +559,12 @@ export default function ProjectsPage() {
             <div className="flex items-start gap-3 rounded-2xl border border-border bg-secondary/40 px-4 py-3">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <p className="text-xs leading-relaxed text-secondary-foreground">
-                New proposals start as <strong>Proposed</strong>. Bidding
-                controls stay disabled until the SK Chairperson records the
-                official approval issued through the SK/Sangguniang Bayan
-                process.
+                New proposals start as <strong>Proposed</strong>. The SK
+                Chairperson records the SK Council&apos;s decision after the
+                Secretary prepares the minutes and resolution and the
+                Chairperson approves those documents. Bidding stays disabled
+                until the recorded outcome is Approved. SK-Ledge does not
+                verify the vote or meeting.
               </p>
             </div>
 
@@ -593,7 +595,7 @@ export default function ProjectsPage() {
             <CardHeader
               eyebrow="Portfolio"
               title="Projects"
-              subtitle="Review project records, approval status, and next actions."
+              subtitle="Review project records, recorded SK Council decisions, and next actions."
               className="mb-0"
             />
           </div>
@@ -675,8 +677,8 @@ export default function ProjectsPage() {
                     <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-secondary-foreground">
                       <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
                       <span>
-                        Official approval recorded{' '}
-                        {formatDate(project.approval_date)} by{' '}
+                        Recorded SK Council decision: Approved on{' '}
+                        {formatDate(project.approval_date)}. Recorded by{' '}
                         {project.approver?.full_name || 'SK Chairperson'}.
                         {project.approval_remarks
                           ? ` ${project.approval_remarks}`
@@ -689,7 +691,8 @@ export default function ProjectsPage() {
                     <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-danger">
                       <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <span>
-                        Rejected {formatDate(project.rejection_date)}:{' '}
+                        Recorded SK Council decision: Rejected on{' '}
+                        {formatDate(project.rejection_date)}:{' '}
                         {project.rejection_reason || 'No reason recorded.'}
                       </span>
                     </p>
@@ -697,8 +700,8 @@ export default function ProjectsPage() {
 
                   {project.status === PROJECT_STATUS.proposed && (
                     <p className="mt-3 text-[11px] leading-relaxed text-secondary-foreground">
-                      Awaiting the SK Chairperson&apos;s official approval
-                      record. Bidding stays disabled.
+                      Awaiting the recorded SK Council decision. Bidding stays
+                      disabled until the decision is recorded as Approved.
                     </p>
                   )}
                 </div>
@@ -748,8 +751,8 @@ export default function ProjectsPage() {
                       >
                         <ShieldCheck className="h-4 w-4" />
                         {project.status === PROJECT_STATUS.proposed
-                          ? 'Record Approval Decision'
-                          : 'Approval Details'}
+                          ? 'Record SK Council Decision'
+                          : 'Decision Details'}
                       </button>
                                       </>
                 )}

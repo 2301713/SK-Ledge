@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { isAddress } from "viem";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
+import { BIDDING_NOT_APPROVED_MESSAGE } from "@/lib/projectApproval";
 
 export const runtime = "nodejs";
 
@@ -145,10 +146,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (project.status !== "Approved") {
-      return errorResponse(
-        "This project has not been officially approved for bidding.",
-        409,
-      );
+      return errorResponse(BIDDING_NOT_APPROVED_MESSAGE, 409);
     }
 
     const projectBarangay =

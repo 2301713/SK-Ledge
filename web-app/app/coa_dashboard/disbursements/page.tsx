@@ -14,6 +14,7 @@ import { useAuthStore } from "@/lib/useAuthStore";
 import { useRecordsSync } from "@/lib/useRecordsSync";
 import { useToast } from "@/lib/useToast";
 import AuditReviewModal from "@/components/coa/AuditReviewModal";
+import CoaReviewNotice from "@/components/coa/CoaReviewNotice";
 import RecordDetailsModal from "@/components/coa/RecordDetailsModal";
 import { downloadTablePdf } from "@/lib/reportPdf";
 import {
@@ -334,7 +335,7 @@ export default function DisbursementsPage() {
   const exportReport = () => {
     downloadTablePdf({
       fileName: `coa-pending-disbursements_${new Date().toISOString().slice(0, 10)}.pdf`,
-      title: "COA Pending Disbursements",
+      title: "COA Review Records",
       subtitle: [
         `Generated: ${new Date().toLocaleString("en-PH", { timeZone: "Asia/Manila" })}`,
         `${filtered.length} vouchers`,
@@ -350,8 +351,8 @@ export default function DisbursementsPage() {
         "Payment Date",
         "Payment Reference",
         "Documents",
-        "Audit status",
-        "Findings",
+        "Recorded review status",
+        "Recorded notes / findings",
         "Transaction",
       ],
       rows: filtered.map((item) => [
@@ -434,9 +435,9 @@ export default function DisbursementsPage() {
       <main className="min-w-0 flex-1 space-y-6 py-2 animate-fadein">
 
         <PageHeader
-          eyebrow="Audit Ledger"
+          eyebrow="Review Records"
           title="Pending Disbursements"
-          subtitle="Review live blockchain-verified vouchers, verify supporting documents, and conduct audit actions."
+          subtitle="Review live blockchain-verified vouchers, check supporting documents, and record review notes and evidence. SK-Ledge does not conduct the COA review or release funds."
           actions={
             <button
               type="button"
@@ -450,6 +451,8 @@ export default function DisbursementsPage() {
           }
         />
 
+        <CoaReviewNotice />
+
         {/* STAT ROW */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <StatCard
@@ -457,21 +460,21 @@ export default function DisbursementsPage() {
             value={cleanCount}
             icon={BadgeCheck}
             variant="brand"
-            trend="Compliant vouchers"
+            trend="Recorded with no issues"
           />
           <StatCard
             label="Flagged"
             value={flaggedCount}
             icon={AlertTriangle}
             accent="danger"
-            trend="Require follow-up"
+            trend="Recorded for follow-up"
           />
           <StatCard
             label="Incomplete Docs"
             value={incompleteCount}
             icon={FileClock}
             accent="pending"
-            trend="Pending documents"
+            trend="Recorded with missing documents"
           />
         </div>
 
@@ -505,12 +508,12 @@ export default function DisbursementsPage() {
         {/* AUDIT TABLE */}
         <Card>
           <CardHeader
-            eyebrow="Voucher Review"
-            title="Disbursement Ledger"
+            eyebrow="Review Records"
+            title="Disbursement Review Records"
             subtitle={
               lastSyncedAt
                 ? `Live · updated ${lastSyncedAt.toLocaleTimeString()}`
-                : "Latest pending disbursements awaiting audit"
+                : "Latest disbursement vouchers with COA review records"
             }
           />
 
@@ -535,7 +538,7 @@ export default function DisbursementsPage() {
                       <th className="whitespace-nowrap px-4 py-3">DV Reference</th>
                       <th className="px-4 py-3">Payee / Entity</th>
                       <th className="whitespace-nowrap px-4 py-3 text-right">Amount</th>
-                      <th className="whitespace-nowrap px-4 py-3">Docs Status</th>
+                      <th className="whitespace-nowrap px-4 py-3">Review Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -656,19 +659,19 @@ export default function DisbursementsPage() {
               value: <StatusBadge status={detailsExpense.compliance} />,
             },
             {
-              label: "Audit status",
+              label: "Recorded review status",
               value: detailsExpense.audit
                 ? AUDIT_STATUS_LABELS[detailsExpense.audit.status]
                 : "Not reviewed",
             },
             {
-              label: "Findings",
+              label: "Recorded notes / findings",
               value: detailsExpense.audit?.findings || "No findings recorded",
             },
             ...(detailsExpense.audit
               ? [
                   {
-                    label: "Audit review documents",
+                    label: "Review record documents",
                     value: isLoadingDetailAuditDocuments ? (
                       <span className="inline-flex items-center gap-2 text-secondary-foreground">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -738,7 +741,9 @@ export default function DisbursementsPage() {
                 }}
                 className="inline-flex items-center rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {detailsExpense.audit ? "Re-audit vouchers" : "Review vouchers"}
+                {detailsExpense.audit
+                  ? "Update review record"
+                  : "Record review"}
               </button>
             </>
           }
@@ -760,7 +765,7 @@ export default function DisbursementsPage() {
           onSaved={(audit) => {
             setAudits((prev) => ({ ...prev, [audit.expense_id]: audit }));
             setSelectedExpense(null);
-            toast.success("Audit review recorded.");
+            toast.success("COA review record saved.");
           }}
         />
       ) : null}

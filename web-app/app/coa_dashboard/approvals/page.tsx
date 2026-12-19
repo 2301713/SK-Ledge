@@ -298,7 +298,7 @@ export default function ApprovalsPage() {
         <PageHeader
           eyebrow="Commission on Audit"
           title="Confirmations"
-          subtitle="Management ledger & expenditure oversight — confirm submitted records awaiting COA review."
+          subtitle="Confirm submitted on-chain ledger records. This is not a legal COA approval, audit finding, or fund release."
         />
 
         {/* STAT ROW */}
@@ -308,14 +308,14 @@ export default function ApprovalsPage() {
             value={pendingCount}
             icon={ClipboardList}
             variant="brand"
-            trend="Awaiting COA review"
+            trend="Awaiting on-chain confirmation"
           />
           <StatCard
             label="Confirmed"
             value={approvedCount}
             icon={CheckSquare}
             accent="success"
-            trend="Released to the ledger"
+            trend="Confirmed on-chain (not fund release)"
           />
           <StatCard
             label="Total Records"
@@ -329,7 +329,7 @@ export default function ApprovalsPage() {
         {/* APPROVALS TABLE */}
         <Card>
           <CardHeader
-            eyebrow="On-Chain Review"
+            eyebrow="On-Chain Confirmation"
             title="Latest Submissions"
             subtitle="Live records pulled from the Base Sepolia ledger"
           />
@@ -341,11 +341,11 @@ export default function ApprovalsPage() {
               </div>
               <div>
                 <p className="text-sm font-bold text-primary-foreground">
-                  Connect your wallet to review approvals
+                  Connect your wallet to confirm on-chain records
                 </p>
                 <p className="mt-1 text-xs text-secondary-foreground">
-                  Approve/reject actions are signed and recorded on the Base Sepolia
-                  testnet.
+                  Confirmation actions are signed and recorded on the Base Sepolia
+                  testnet. They do not release funds.
                 </p>
               </div>
               <ConnectButton />

@@ -24,18 +24,28 @@ const mocks = vi.hoisted(() => ({
   deletes: [] as string[],
   storageRemoveError: null as { message?: string } | null,
   deleteError: null as { code?: string } | null,
+  updates: [] as { table: string; values: Record<string, unknown> }[],
+  queriedTables: [] as string[],
+  updatedProject: null as Record<string, unknown> | null,
+  updateError: null as { code?: string; message?: string } | null,
 }));
 
 vi.mock("@supabase/supabase-js", () => {
   const makeBuilder = (table: string) => {
+    mocks.queriedTables.push(table);
     const filters: Record<string, unknown> = {};
     let inIds: string[] | null = null;
     let deleting = false;
+    let updating: Record<string, unknown> | null = null;
 
     const resolve = () => {
       if (deleting) {
         mocks.deletes.push(String(filters.id));
         return { data: null, error: mocks.deleteError };
+      }
+
+      if (updating) {
+        return { data: mocks.updatedProject, error: mocks.updateError };
       }
 
       if (table === "profiles") {
@@ -88,6 +98,11 @@ vi.mock("@supabase/supabase-js", () => {
       },
       delete: () => {
         deleting = true;
+        return builder;
+      },
+      update: (values: Record<string, unknown>) => {
+        updating = values;
+        mocks.updates.push({ table, values });
         return builder;
       },
       maybeSingle: async () => resolve(),
@@ -228,6 +243,10 @@ beforeEach(() => {
   mocks.deletes = [];
   mocks.storageRemoveError = null;
   mocks.deleteError = null;
+  mocks.updates = [];
+  mocks.queriedTables = [];
+  mocks.updatedProject = null;
+  mocks.updateError = null;
 });
 
 describe("POST /api/projects/[id]/approval authorization", () => {
@@ -259,6 +278,7 @@ describe("POST /api/projects/[id]/approval authorization", () => {
 
     expect(status).toBe(403);
     expect(body.error).toContain("Only an approved SK Chairperson");
+    expect(body.error).toContain("SK Council decision");
     expect(mocks.rpcCalls).toHaveLength(0);
   });
 
@@ -296,7 +316,7 @@ describe("POST /api/projects/[id]/approval validation", () => {
     [{ preparer_name: "" }, "preparer name"],
     [{ preparer_role: "" }, "preparer role"],
     [{ chairperson_approval_date: "" }, "Chairperson document-approval date"],
-    [{ approval_remarks: "" }, "Approval remarks"],
+    [{ approval_remarks: "" }, "Decision remarks"],
     [{ minutes_document_id: "bad" }, "minutes document"],
     [{ resolution_document_id: "" }, "resolution document"],
     [{ resolution_document_id: MINUTES_ID }, "different files"],
@@ -527,5 +547,51 @@ describe("GET /api/projects/[id]/approval", () => {
     const { status } = await callGet();
 
     expect(status).toBe(403);
+  });
+});
+
+describe("POST /api/projects/[id]/approval bidding actions", () => {
+  const futureDeadline = () =>
+    new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  it("opens bidding for a recorded Approved decision without a COA review query", async () => {
+    mocks.project = { ...mocks.project, status: "Approved" };
+    mocks.updatedProject = {
+      id: 7,
+      status: "Approved",
+      is_open_for_bidding: true,
+      bid_deadline: "2026-12-25T00:00:00.000Z",
+    };
+
+    const { status, body } = await callPost({
+      action: "publish_bidding",
+      bid_deadline: futureDeadline(),
+    });
+
+    expect(status).toBe(200);
+    expect(body.data).toMatchObject({ is_open_for_bidding: true });
+    expect(mocks.updates).toContainEqual({
+      table: "projects",
+      values: {
+        is_open_for_bidding: true,
+        bid_deadline: expect.any(String),
+      },
+    });
+    expect(mocks.queriedTables).not.toContain("expense_audits");
+  });
+
+  it("refuses to open bidding without a recorded Approved SK Council decision", async () => {
+    mocks.project = { ...mocks.project, status: "Proposed" };
+
+    const { status, body } = await callPost({
+      action: "publish_bidding",
+      bid_deadline: futureDeadline(),
+    });
+
+    expect(status).toBe(409);
+    expect(body.error).toBe(
+      "This project does not have a recorded Approved SK Council decision for bidding.",
+    );
+    expect(mocks.updates).toHaveLength(0);
   });
 });

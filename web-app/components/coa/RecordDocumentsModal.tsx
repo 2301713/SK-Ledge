@@ -32,7 +32,7 @@ const KIND_LABELS: Record<string, string> = {
   receipt: "Receipt",
   liquidation_report: "Liquidation report",
   supporting_document: "Supporting document",
-  project_approval: "Project approval",
+  project_approval: "Project decision document",
 };
 
 export default function RecordDocumentsModal({

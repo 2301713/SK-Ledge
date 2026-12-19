@@ -97,7 +97,7 @@ function fillDecisionFields() {
   fireEvent.change(screen.getByLabelText(/Preparer role \/ title/i), {
     target: { value: "SK Secretary" },
   });
-  fireEvent.change(screen.getByLabelText(/Approval remarks \/ notes/i), {
+  fireEvent.change(screen.getByLabelText(/Decision remarks \/ notes/i), {
     target: { value: "Approved by the majority during the regular session." },
   });
 }
@@ -170,7 +170,13 @@ describe("ProjectApprovalModal decision form", () => {
   it("shows the required decision fields and blocks a save without files", async () => {
     renderModal();
 
-    expect(screen.getByLabelText(/Collective decision outcome/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Recorded SK Council decision/i)).toBeTruthy();
+    expect(
+      screen.getByText(/Chairperson records that outcome and approves the minutes/i),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/does not verify the vote, meeting/i),
+    ).toBeTruthy();
     expect(screen.getByLabelText(/Meeting date/i)).toBeTruthy();
     expect(screen.getByLabelText(/Resolution number/i)).toBeTruthy();
     expect(screen.getByLabelText(/Resolution date/i)).toBeTruthy();
@@ -319,6 +325,9 @@ describe("ProjectApprovalModal saved decision display", () => {
     expect(
       await screen.findByText("SK Resolution No. 2026-014"),
     ).toBeTruthy();
+    expect(screen.getByText("Recorded SK Council decision")).toBeTruthy();
+    expect(screen.getByText("Chairperson document approval")).toBeTruthy();
+    expect(screen.getByText("Council decision remarks")).toBeTruthy();
     expect(screen.getByText(/Ana Reyes · SK Secretary/)).toBeTruthy();
     expect(screen.getByText(/Maria Santos · Dec 3, 2026/)).toBeTruthy();
     expect(
@@ -336,5 +345,19 @@ describe("ProjectApprovalModal saved decision display", () => {
     expect(resolutionLink.getAttribute("href")).toBe(
       `/api/documents/${RESOLUTION_ID}`,
     );
+  });
+
+  it("states that bidding does not wait for COA review or release funds", async () => {
+    renderModal(approvedProject);
+
+    expect(
+      await screen.findByText(/Bidding can proceed without waiting for a COA review/i),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/does not conduct the review or release funds/i),
+    ).toBeTruthy();
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).includes("/api/audits")),
+    ).toBe(false);
   });
 });

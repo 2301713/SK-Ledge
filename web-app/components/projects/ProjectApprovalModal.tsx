@@ -348,7 +348,7 @@ export default function ProjectApprovalModal({
         <header className="flex items-start justify-between gap-4 border-b border-border bg-secondary/30 px-6 py-5">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-secondary-foreground">
-              Official Decision Record
+              SK Council Decision Record
             </p>
             <h2
               id="project-approval-title"
@@ -376,9 +376,11 @@ export default function ProjectApprovalModal({
 
         <div className="space-y-6 px-6 py-6">
           <p className="rounded-2xl border border-primary/15 bg-primary/[0.04] p-4 text-xs leading-relaxed text-secondary-foreground">
-            SK-Ledge records what an authorized user enters. It does not certify
-            that the meeting, vote, quorum, resolution, or Chairperson approval
-            was legally valid.
+            This record captures the SK Council&apos;s decision. The SK
+            Chairperson records that outcome and approves the minutes and
+            resolution prepared by the Secretary. SK-Ledge records what an
+            authorized user enters. It does not verify the vote, meeting,
+            quorum, or legal validity of the decision.
           </p>
 
           {error && (
@@ -406,17 +408,22 @@ export default function ProjectApprovalModal({
                   : "border-danger/30 bg-danger/[0.06]"
               }`}
             >
-              <div
-                className={`flex items-center gap-2 text-sm font-bold ${
-                  recordedOutcome === "Approved" ? "text-success" : "text-danger"
-                }`}
-              >
-                {recordedOutcome === "Approved" ? (
-                  <CheckCircle2 size={16} />
-                ) : (
-                  <XCircle size={16} />
-                )}
-                {recordedOutcome}
+              <div className="space-y-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                  Recorded SK Council decision
+                </p>
+                <div
+                  className={`flex items-center gap-2 text-sm font-bold ${
+                    recordedOutcome === "Approved" ? "text-success" : "text-danger"
+                  }`}
+                >
+                  {recordedOutcome === "Approved" ? (
+                    <CheckCircle2 size={16} />
+                  ) : (
+                    <XCircle size={16} />
+                  )}
+                  {recordedOutcome}
+                </div>
               </div>
               <dl className="grid gap-3 text-xs sm:grid-cols-2">
                 <div>
@@ -445,7 +452,7 @@ export default function ProjectApprovalModal({
                 </div>
                 <div>
                   <dt className="font-bold uppercase tracking-wider text-secondary-foreground">
-                    Chairperson approval
+                    Chairperson document approval
                   </dt>
                   <dd className="mt-0.5 font-semibold text-primary-foreground">
                     {decision.chairperson?.full_name || "SK Chairperson"} ·{" "}
@@ -471,9 +478,7 @@ export default function ProjectApprovalModal({
                 </div>
                 <div className="sm:col-span-2">
                   <dt className="font-bold uppercase tracking-wider text-secondary-foreground">
-                    {recordedOutcome === "Approved"
-                      ? "Approval remarks"
-                      : "Rejection reason"}
+                    Council decision remarks
                   </dt>
                   <dd className="mt-0.5 whitespace-pre-wrap font-medium text-primary-foreground">
                     {decision.decision_remarks || "—"}
@@ -511,12 +516,12 @@ export default function ProjectApprovalModal({
           {!showDecision && isApproved && (
             <section className="space-y-3 rounded-2xl border border-success/30 bg-success/[0.06] p-4">
               <div className="flex items-center gap-2 text-sm font-bold text-success">
-                <CheckCircle2 size={16} /> Approved
+                <CheckCircle2 size={16} /> Recorded project outcome: Approved
               </div>
               <dl className="grid gap-3 text-xs sm:grid-cols-2">
                 <div>
                   <dt className="font-bold uppercase tracking-wider text-secondary-foreground">
-                    Approval date
+                    Recorded decision date
                   </dt>
                   <dd className="mt-0.5 font-semibold text-primary-foreground">
                     {formatDate(project.approval_date)}
@@ -532,7 +537,7 @@ export default function ProjectApprovalModal({
                 </div>
                 <div className="sm:col-span-2">
                   <dt className="font-bold uppercase tracking-wider text-secondary-foreground">
-                    Remarks
+                    Decision remarks
                   </dt>
                   <dd className="mt-0.5 whitespace-pre-wrap font-medium text-primary-foreground">
                     {project.approval_remarks || "—"}
@@ -558,11 +563,11 @@ export default function ProjectApprovalModal({
           {!showDecision && project.status === "Rejected" && (
             <section className="space-y-2 rounded-2xl border border-danger/30 bg-danger/[0.06] p-4 text-xs">
               <div className="flex items-center gap-2 text-sm font-bold text-danger">
-                <XCircle size={16} /> Rejected
+                <XCircle size={16} /> Recorded project outcome: Rejected
               </div>
               <p>
                 <span className="font-bold text-secondary-foreground">
-                  Rejected on:
+                  Recorded on:
                 </span>{" "}
                 <span className="font-semibold text-primary-foreground">
                   {formatDate(project.rejection_date)}
@@ -582,7 +587,7 @@ export default function ProjectApprovalModal({
             >
               <div className="flex items-center gap-2 text-sm font-bold text-primary-foreground">
                 <Gavel size={16} className="text-primary" />
-                Record SK Decision
+                Record SK Council Decision
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -591,7 +596,7 @@ export default function ProjectApprovalModal({
                     htmlFor="project-decision-outcome"
                     className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
                   >
-                    Collective decision outcome
+                    Recorded SK Council decision
                   </label>
                   <Select
                     id="project-decision-outcome"
@@ -696,9 +701,7 @@ export default function ProjectApprovalModal({
 
               <label className="block space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                  {outcome === "Approved"
-                    ? "Approval remarks / notes"
-                    : "Rejection reason"}
+                  Decision remarks / notes
                 </span>
                 <textarea
                   required
@@ -708,8 +711,8 @@ export default function ProjectApprovalModal({
                   onChange={(event) => setRemarks(event.target.value)}
                   placeholder={
                     outcome === "Approved"
-                      ? "Reference the resolution or approval issued by the official process."
-                      : "State why the proposal was not approved."
+                      ? "Reference the resolution or record the Council decision."
+                      : "State why the Council did not approve the proposal."
                   }
                   className={inputClass}
                 />
@@ -760,8 +763,10 @@ export default function ProjectApprovalModal({
               </div>
 
               <p className="text-[11px] leading-relaxed text-secondary-foreground">
-                Both files are required. The meeting date, resolution date, and
-                Chairperson document-approval date are recorded separately.
+                Both files are required. The Secretary prepares the minutes and
+                resolution, and the Chairperson approves those documents. The
+                meeting date, resolution date, and Chairperson document-approval
+                date are recorded separately.
               </p>
 
               <button
@@ -781,7 +786,7 @@ export default function ProjectApprovalModal({
 
           {isProposed && !isChairperson && (
             <p className="rounded-2xl border border-dashed border-border bg-secondary/40 p-4 text-xs font-medium text-secondary-foreground">
-              Only the SK Chairperson may record the official decision for this
+              Only the SK Chairperson may record the SK Council decision for this
               project.
             </p>
           )}
@@ -793,6 +798,13 @@ export default function ProjectApprovalModal({
                 <Gavel size={16} className="text-primary" />
                 Bidding controls
               </div>
+
+              <p className="rounded-xl border border-border bg-secondary/30 p-3 text-[11px] leading-relaxed text-secondary-foreground">
+                Bidding can proceed without waiting for a COA review. The
+                Chairperson reports that COA checks project papers before funds
+                are released. SK-Ledge records user-entered review notes and
+                documents only; it does not conduct the review or release funds.
+              </p>
 
               {project.is_open_for_bidding ? (
                 <div className="space-y-3 text-xs">

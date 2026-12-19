@@ -47,17 +47,17 @@ const OUTCOME_OPTIONS: {
   {
     status: "clean",
     label: AUDIT_STATUS_LABELS.clean,
-    description: "Records and supporting documents are compliant.",
+    description: "User recorded no issues for this review.",
   },
   {
     status: "flagged",
     label: AUDIT_STATUS_LABELS.flagged,
-    description: "Irregularity, disallowed expense, or policy issue.",
+    description: "User recorded an issue or policy concern for follow-up.",
   },
   {
     status: "incomplete",
     label: AUDIT_STATUS_LABELS.incomplete,
-    description: "Required supporting documents are missing.",
+    description: "User recorded missing supporting documents.",
   },
 ];
 
@@ -241,13 +241,13 @@ export default function AuditReviewModal({
           <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-secondary-foreground">
-              COA Review
+              COA Review Record
             </p>
             <h2
               id="audit-modal-title"
               className="mt-1 text-xl font-black tracking-tight text-primary-foreground"
             >
-              Audit Voucher {reference}
+              Voucher {reference}
             </h2>
           </div>
           <button
@@ -376,21 +376,21 @@ export default function AuditReviewModal({
           <div className="mt-5">
             <div className="flex items-center justify-between">
               <p className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-                Audit Review Documents
+                Review Record Documents
               </p>
               <span className="text-[10px] font-semibold text-secondary-foreground">
                 {auditDocuments.length} attached
               </span>
             </div>
             <p className="mt-1 text-[10px] text-secondary-foreground">
-              Supporting documents attached to the latest audit review. These
+              Supporting documents attached to the latest review record. These
               are separate from the voucher receipts above.
             </p>
 
             {isLoadingAuditDocuments ? (
               <div className="mt-2 flex items-center gap-2 rounded-xl border border-border p-3 text-xs text-secondary-foreground">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Loading audit review documents…
+                Loading review record documents…
               </div>
             ) : auditDocumentError ? (
               <p className="mt-2 rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs font-medium text-danger">
@@ -398,7 +398,7 @@ export default function AuditReviewModal({
               </p>
             ) : auditDocuments.length === 0 ? (
               <p className="mt-2 rounded-xl border border-dashed border-border p-3 text-xs text-secondary-foreground">
-                No supporting documents are attached to this audit review.
+                No supporting documents are attached to this review record.
               </p>
             ) : (
               <div className="mt-2 space-y-2">
@@ -437,7 +437,7 @@ export default function AuditReviewModal({
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <fieldset>
             <legend className="text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
-              Audit Outcome
+              Recorded review outcome
             </legend>
             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
               {OUTCOME_OPTIONS.map((option) => {
@@ -484,7 +484,8 @@ export default function AuditReviewModal({
               className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-secondary-foreground"
             >
               <span>
-                Findings {findingsRequired ? "(required)" : "(optional)"}
+                Review notes / findings{" "}
+                {findingsRequired ? "(required)" : "(optional)"}
               </span>
               <span className="font-medium normal-case tracking-normal">
                 {findings.length}/{AUDIT_FINDINGS_MAX_LENGTH}
@@ -496,7 +497,7 @@ export default function AuditReviewModal({
               onChange={(event) => setFindings(event.target.value)}
               maxLength={AUDIT_FINDINGS_MAX_LENGTH}
               rows={4}
-              placeholder="Document the basis for this outcome, missing documents, or the corrective action needed."
+              placeholder="Document the basis for this recorded outcome, missing documents, or the follow-up needed."
               className="mt-2 w-full rounded-xl border border-border bg-white p-3 text-sm text-primary-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </div>
@@ -520,9 +521,9 @@ export default function AuditReviewModal({
             />
             <p className="mt-1 text-[10px] text-secondary-foreground">
               Up to 5 PDF, JPEG, PNG, or WebP files. Optional; saved with this
-              review and separate from voucher receipts. SK-Ledge records what
-              you attach and does not perform an audit or issue official COA
-              findings.
+              review record and separate from voucher receipts. SK-Ledge records
+              what you enter and attach. It does not conduct the review, issue
+              official COA findings, or release funds.
             </p>
             {selectedFiles.length > 0 ? (
               <ul className="mt-2 space-y-1">
@@ -542,7 +543,7 @@ export default function AuditReviewModal({
             <p className="rounded-xl border border-border bg-secondary/30 p-3 text-[11px] text-secondary-foreground">
               Last review: {AUDIT_STATUS_LABELS[latestAudit.status]} on{" "}
               {new Date(latestAudit.created_at).toLocaleString("en-PH")}. Saving
-              adds a new entry; earlier findings stay in the audit trail.
+              adds a new entry; earlier review records stay in the history.
             </p>
           ) : null}
 
@@ -572,7 +573,7 @@ export default function AuditReviewModal({
               ) : (
                 <ShieldCheck className="h-4 w-4" />
               )}
-              {isSaving ? "Recording review…" : "Save Audit Review"}
+              {isSaving ? "Recording review…" : "Save Review Record"}
             </button>
           </div>
         </form>

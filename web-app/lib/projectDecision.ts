@@ -145,7 +145,7 @@ export function validateProjectDecisionPayload(
     return {
       error:
         outcome === "Approved"
-          ? `Approval remarks are required and must be ${DECISION_REMARKS_MAX} characters or fewer.`
+          ? `Decision remarks are required and must be ${DECISION_REMARKS_MAX} characters or fewer.`
           : `A rejection reason is required and must be ${DECISION_REMARKS_MAX} characters or fewer.`,
     };
   }

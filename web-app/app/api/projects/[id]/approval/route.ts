@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import {
+  BIDDING_NOT_APPROVED_MESSAGE,
   canPublishForBidding,
   canRecordProjectDecision,
   PROJECT_APPROVER_ROLE,
@@ -418,7 +419,7 @@ export async function POST(
 
     if (!canRecordProjectDecision(profile?.role_type, profile?.approval_status)) {
       return errorResponse(
-        "Forbidden. Only an approved SK Chairperson may record project approval or rejection.",
+        "Forbidden. Only an approved SK Chairperson may record the SK Council decision.",
         403,
       );
     }
@@ -471,7 +472,7 @@ export async function POST(
     if (action === "approve" || action === "reject") {
       if (project.status !== "Proposed") {
         return errorResponse(
-          `This project is already ${project.status}. A recorded approval decision cannot be changed.`,
+          `This project is already ${project.status}. A recorded SK Council decision cannot be changed.`,
           409,
         );
       }
@@ -566,10 +567,7 @@ export async function POST(
       }
 
       if (!canPublishForBidding(project)) {
-        return errorResponse(
-          "This project has not been officially approved for bidding.",
-          409,
-        );
+        return errorResponse(BIDDING_NOT_APPROVED_MESSAGE, 409);
       }
 
       const deadline = parseDate(payload.bid_deadline);
