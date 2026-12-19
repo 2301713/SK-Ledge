@@ -247,7 +247,7 @@ export default function ProjectRegistry({
                         <td className="px-6 py-4 text-center">
                           {txHash ? (
                             <a
-                              href={`https://sepolia.etherscan.io/tx/${txHash}`}
+                              href={`https://sepolia.basescan.org/tx/${txHash}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary transition-colors hover:border-primary/30 hover:bg-primary/10"

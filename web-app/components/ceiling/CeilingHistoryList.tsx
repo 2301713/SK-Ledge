@@ -196,7 +196,7 @@ export default function CeilingHistoryList({
             </p>
           </div>
           <a
-            href={`https://sepolia.etherscan.io/tx/${change.txHash}`}
+            href={`https://sepolia.basescan.org/tx/${change.txHash}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"

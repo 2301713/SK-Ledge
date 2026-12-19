@@ -6,7 +6,7 @@ import {
   useWaitForTransactionReceipt,
   useAccount,
 } from "wagmi";
-import { sepolia } from "wagmi/chains";
+import { ACTIVE_CHAIN_ID, explorerTxUrl } from "@/lib/chainConfig";
 import { CONTRACT_ADDRESS, SK_LEDGE_ABI } from "@/lib/contractConfig";
 import Select from "@/components/ui/Select";
 import { useToast } from "@/lib/useToast";
@@ -143,12 +143,12 @@ export function RecordForm({ onSuccessRefresh }: RecordFormProps) {
   }
 
   // UX Guard 2: Wrong Network
-  if (chain?.id !== sepolia.id) {
+  if (chain?.id !== ACTIVE_CHAIN_ID) {
     return (
       <div className="p-6 text-center border rounded-md bg-amber-50 border-amber-200">
         <p className="text-amber-800 font-medium">Wrong Network Detected</p>
         <p className="text-sm text-amber-700 mt-1">
-          Please switch your wallet network to <b>Sepolia</b> to continue.
+          Please switch your wallet network to <b>Base Sepolia</b> to continue.
         </p>
       </div>
     );
@@ -260,7 +260,7 @@ export function RecordForm({ onSuccessRefresh }: RecordFormProps) {
         {isAwaitingWallet
           ? "Awaiting Wallet Signature..."
           : isConfirming
-            ? "Confirming on Sepolia..."
+            ? "Confirming on Base Sepolia..."
             : "Submit Record"}
       </button>
 
@@ -268,12 +268,12 @@ export function RecordForm({ onSuccessRefresh }: RecordFormProps) {
         <div className="p-3 mt-4 text-sm text-green-800 bg-green-100 rounded-md border border-green-200">
           <span className="font-semibold block mb-1">Transaction Confirmed!</span>
           <a
-            href={`https://sepolia.etherscan.io/tx/${hash}`}
+            href={explorerTxUrl(hash)}
             target="_blank"
             rel="noopener noreferrer"
             className="text-green-700 underline hover:text-green-900"
           >
-            View on Sepolia Etherscan ↗
+            View on BaseScan ↗
           </a>
         </div>
       )}

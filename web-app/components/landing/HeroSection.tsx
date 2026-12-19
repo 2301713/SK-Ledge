@@ -75,7 +75,7 @@ export default function HeroSection() {
               </div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-tertiary/20 bg-tertiary/10 text-[10px] font-bold uppercase tracking-widest text-tertiary">
                 <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse motion-reduce:animate-none" />
-                On Sepolia
+                On Base Sepolia
               </div>
             </div>
 
@@ -254,7 +254,7 @@ export default function HeroSection() {
                 <div className="flex items-center justify-between border-t border-white/8 px-5 py-3">
                   <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                     <BadgeCheck className="h-3.5 w-3.5 text-tertiary" />
-                    Anchored on Sepolia
+                    Anchored on Base Sepolia
                   </span>
                   <span className="font-mono text-[10px] text-slate-600">
                     0x8f…3a2c

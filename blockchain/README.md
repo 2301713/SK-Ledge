@@ -61,6 +61,38 @@ contract deployed on Sepolia.
 
 Run `npm test` from this directory to execute the contract tests.
 
+## Base Sepolia testing
+
+Base Sepolia uses its own network name (`baseSepolia`) and dedicated env vars:
+
+```env
+BASE_SEPOLIA_RPC_URL=
+BASE_SEPOLIA_PRIVATE_KEY=
+BASE_SEPOLIA_CONTRACT_ADDRESS=
+```
+
+There is no fallback to `DEPLOYER_PRIVATE_KEY` or `SEPOLIA_PRIVATE_KEY`.
+Every Base Sepolia script checks that the RPC reports chain ID `84532` before
+any transaction. Chain ID `8453` (Base Mainnet) is explicitly blocked.
+
+The workflow targets a fresh, dedicated test contract only:
+
+```bash
+npm run deploy:base-sepolia
+# Set BASE_SEPOLIA_CONTRACT_ADDRESS to the new address, then:
+npm run verify-deployment:base-sepolia
+npm run register-barangays:base-sepolia
+npm run setup-base-sepolia
+npm run e2e:base-sepolia
+```
+
+`deploy:base-sepolia` writes `base-sepolia-deployment-evidence.json`.
+`e2e:base-sepolia` writes `base-sepolia-e2e-evidence.json` and needs
+`E2E_BARANGAY` set to a registered canonical barangay. Both evidence files are
+ignored by Git. Do not point these scripts at an existing shared contract.
+The web app still defaults to Sepolia; connecting the app to Base Sepolia is a
+separate change.
+
 ## Automated Sepolia journey
 
 `npm run e2e:sepolia` runs an automated end-to-end contract journey against the

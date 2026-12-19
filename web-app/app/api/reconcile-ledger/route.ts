@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createPublicClient, http } from "viem";
-import { sepolia } from "viem/chains";
+import { ACTIVE_CHAIN } from "@/lib/chainConfig";
 import { CONTRACT_ADDRESS, SK_LEDGE_ABI } from "@/lib/contractConfig";
 
 export const runtime = "nodejs";
@@ -167,9 +167,10 @@ export async function POST() {
     if ("error" in authorization) return authorization.error;
     const { supabaseAdmin } = authorization;
 
-    const rpcUrl = process.env.SEPOLIA_RPC_URL || "https://rpc.sepolia.org";
+    const rpcUrl =
+      process.env.BASE_SEPOLIA_RPC_URL || "https://sepolia.base.org";
     const publicClient = createPublicClient({
-      chain: sepolia,
+      chain: ACTIVE_CHAIN,
       transport: http(rpcUrl),
     });
 

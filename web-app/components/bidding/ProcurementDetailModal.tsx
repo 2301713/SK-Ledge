@@ -141,7 +141,7 @@ export default function ProcurementDetailModal({
                   </p>
                   {project.awardTxHash && (
                     <a
-                      href={`https://sepolia.etherscan.io/tx/${project.awardTxHash}`}
+                      href={`https://sepolia.basescan.org/tx/${project.awardTxHash}`}
                       target="_blank"
                       rel="noreferrer"
                       className="mt-2 inline-flex break-all text-[10px] font-bold uppercase text-primary hover:underline"

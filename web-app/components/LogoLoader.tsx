@@ -68,7 +68,7 @@ export default function LogoLoader() {
             <span>Verifying access</span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-1 w-1 rounded-full bg-tertiary" />
-              Sepolia ledger
+              Base Sepolia ledger
             </span>
           </div>
         </div>

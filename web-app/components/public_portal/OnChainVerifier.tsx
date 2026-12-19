@@ -489,7 +489,7 @@ export default function OnChainVerifier() {
 
                                 return txHash ? (
                                   <a
-                                    href={`https://sepolia.etherscan.io/tx/${txHash}`}
+                                    href={`https://sepolia.basescan.org/tx/${txHash}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary transition-colors hover:border-primary/30 hover:bg-primary/10"
@@ -569,7 +569,7 @@ export default function OnChainVerifier() {
                   : "Current deployment only"}
               </span>
               <a
-                href={`https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`}
+                href={`https://sepolia.basescan.org/address/${CONTRACT_ADDRESS}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-1 text-[10px] text-primary hover:text-primary/80 font-medium transition-colors"

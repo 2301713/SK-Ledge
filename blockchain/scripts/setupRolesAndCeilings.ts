@@ -1,7 +1,17 @@
 import "dotenv/config";
 import { ethers } from "ethers";
 import hre from "hardhat";
-import { BATANGAS_BARANGAYS } from "../../web-app/lib/batangasBarangays.js";
+import {
+  BATANGAS_BARANGAYS,
+  BATANGAS_BARANGAYS_BY_MUNICIPALITY,
+} from "../../web-app/lib/batangasBarangays.js";
+import {
+  assertExpectedChainId,
+  contractAddressFromEnv,
+  getNetworkProfile,
+  privateKeyForProfile,
+  validatePrivateKey,
+} from "./lib/networkConfig.js";
 
 const READ_RETRY_ATTEMPTS = 5;
 
@@ -48,6 +58,51 @@ function addressList(name: string): string[] {
 function isAllBarangays(value: string): boolean {
   const normalized = value.trim().toLowerCase();
   return normalized === "all" || normalized === "*";
+}
+
+function parseOfficialBarangayNames(value: string | undefined): string[] {
+  const trimmed = value?.trim();
+  if (!trimmed) return [];
+
+  if (isAllBarangays(trimmed)) {
+    return [...BATANGAS_BARANGAYS];
+  }
+
+  const canonicalByLower = new Map(
+    BATANGAS_BARANGAYS.map((canonical) => [canonical.toLowerCase(), canonical])
+  );
+  const municipalityByLower = new Map(
+    Object.entries(BATANGAS_BARANGAYS_BY_MUNICIPALITY).map(
+      ([municipality, barangays]) => [
+        municipality.toLowerCase(),
+        { municipality, barangays },
+      ]
+    )
+  );
+  const names = new Set<string>();
+
+  for (const rawToken of trimmed.split(";")) {
+    const token = rawToken.trim();
+    if (!token) continue;
+
+    const municipality = municipalityByLower.get(token.toLowerCase());
+    if (municipality) {
+      for (const barangay of municipality.barangays) {
+        names.add(`${barangay}, ${municipality.municipality}`);
+      }
+      continue;
+    }
+
+    const canonical = canonicalByLower.get(token.toLowerCase());
+    if (!canonical) {
+      throw new Error(
+        `TARGET_OFFICIAL_BARANGAY_NAME has an unknown barangay or municipality: ${token}`
+      );
+    }
+    names.add(canonical);
+  }
+
+  return [...names];
 }
 
 function isRateLimitError(error: unknown): boolean {
@@ -148,23 +203,17 @@ async function submitAndConfirm(
 }
 
 async function main(): Promise<void> {
-  const contractAddress = requiredEnvironmentValue("NEXT_PUBLIC_CONTRACT_ADDRESS");
-  if (
-    !ethers.isAddress(contractAddress) ||
-    contractAddress.toLowerCase() === ethers.ZeroAddress
-  ) {
-    throw new Error("NEXT_PUBLIC_CONTRACT_ADDRESS must be a valid nonzero Ethereum address.");
-  }
+  const profile = getNetworkProfile(hre.globalOptions.network);
+  const contractAddress = contractAddressFromEnv(profile.contractAddressEnv);
 
-  const rpcUrl = requiredEnvironmentValue("SEPOLIA_RPC_URL");
-  const privateKey =
-    process.env.DEPLOYER_PRIVATE_KEY?.trim() ||
-    requiredEnvironmentValue("SEPOLIA_PRIVATE_KEY");
+  const rpcUrl = requiredEnvironmentValue(profile.rpcEnv);
+  const privateKey = validatePrivateKey(
+    privateKeyForProfile(profile),
+    profile.privateKeyEnvs.join(" or ")
+  );
   const provider = new ethers.JsonRpcProvider(rpcUrl);
   const network = await provider.getNetwork();
-  if (network.chainId !== 11155111n) {
-    throw new Error(`Expected Sepolia (chain ID 11155111), received ${network.chainId}.`);
-  }
+  assertExpectedChainId(profile, network.chainId);
 
   const deployer = new ethers.Wallet(privateKey, provider);
   const artifact = await hre.artifacts.readArtifact("SkLedge");
@@ -184,16 +233,12 @@ async function main(): Promise<void> {
   const officialBarangayAddresses = addressList(
     "TARGET_OFFICIAL_BARANGAY_ADDRESS"
   );
-  const officialBarangayName =
-    process.env.TARGET_OFFICIAL_BARANGAY_NAME?.trim();
+  const officialBarangayName = process.env.TARGET_OFFICIAL_BARANGAY_NAME?.trim();
   const authorizeAllBarangays =
     officialBarangayName !== undefined &&
     isAllBarangays(officialBarangayName);
-  const officialBarangayNames = authorizeAllBarangays
-    ? [...BATANGAS_BARANGAYS]
-    : officialBarangayName
-      ? [officialBarangayName]
-      : [];
+  const officialBarangayNames =
+    parseOfficialBarangayNames(officialBarangayName);
   const approverAddress = process.env.TARGET_APPROVER_ADDRESS?.trim();
   const barangay = process.env.BARANGAY_NAME?.trim();
   const ceilingValue = process.env.ALLOCATION_CEILING_CENTAVOS?.trim();
@@ -210,7 +255,7 @@ async function main(): Promise<void> {
     Boolean(officialBarangayNames.length)
   ) {
     throw new Error(
-      "Set official barangay addresses and TARGET_OFFICIAL_BARANGAY_NAME (a barangay name, ALL, or *) to configure barangay access."
+      "Set official barangay addresses and TARGET_OFFICIAL_BARANGAY_NAME (a barangay name, municipality name, semicolon-separated list, ALL, or *) to configure barangay access."
     );
   }
   if (Boolean(barangay) !== Boolean(ceilingValue)) {

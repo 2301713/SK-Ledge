@@ -23,7 +23,7 @@ import {
   useChainId,
   useSwitchChain,
 } from "wagmi";
-import { sepolia } from "wagmi/chains";
+import { ACTIVE_CHAIN_ID, explorerAddressUrl, explorerTxUrl } from "@/lib/chainConfig";
 import { CONTRACT_ADDRESS, SK_LEDGE_ABI } from "@/lib/contractConfig";
 import { ConnectButton } from "@/components/ConnectButton";
 import { useToast } from "@/lib/useToast";
@@ -90,7 +90,7 @@ export default function ApprovalsPage() {
     abi: SK_LEDGE_ABI,
     functionName: "isApprover",
     args: address ? [address] : undefined,
-    query: { enabled: Boolean(address) && chainId === sepolia.id },
+    query: { enabled: Boolean(address) && chainId === ACTIVE_CHAIN_ID },
   });
 
   const [filter, setFilter] = useState<"all" | "pending" | "approved">("all");
@@ -242,12 +242,12 @@ export default function ApprovalsPage() {
   // Only wallets on the contract's auditor allowlist can confirm records.
   const canApprove = isApprover === true;
 
-  const isWrongNetwork = chainId !== sepolia.id;
+  const isWrongNetwork = chainId !== ACTIVE_CHAIN_ID;
 
   const handleConfirm = (recordId: number) => {
     if (!isConnected) return;
-    if (chainId !== sepolia.id) {
-      switchChain({ chainId: sepolia.id });
+    if (chainId !== ACTIVE_CHAIN_ID) {
+      switchChain({ chainId: ACTIVE_CHAIN_ID });
       return;
     }
     if (!canApprove) return;
@@ -331,7 +331,7 @@ export default function ApprovalsPage() {
           <CardHeader
             eyebrow="On-Chain Review"
             title="Latest Submissions"
-            subtitle="Live records pulled from the Sepolia ledger"
+            subtitle="Live records pulled from the Base Sepolia ledger"
           />
 
           {!isConnected ? (
@@ -344,7 +344,7 @@ export default function ApprovalsPage() {
                   Connect your wallet to review approvals
                 </p>
                 <p className="mt-1 text-xs text-secondary-foreground">
-                  Approve/reject actions are signed and recorded on the Sepolia
+                  Approve/reject actions are signed and recorded on the Base Sepolia
                   testnet.
                 </p>
               </div>
@@ -356,13 +356,13 @@ export default function ApprovalsPage() {
                 Wrong network detected
               </p>
               <p className="text-xs text-secondary-foreground">
-                Switch to Sepolia to read and authorize on-chain records.
+                Switch to Base Sepolia to read and authorize on-chain records.
               </p>
               <button
-                onClick={() => switchChain({ chainId: sepolia.id })}
+                onClick={() => switchChain({ chainId: ACTIVE_CHAIN_ID })}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-[11px] font-bold uppercase tracking-widest text-white shadow-sm transition-colors hover:bg-primary/90"
               >
-                Switch to Sepolia
+                Switch to Base Sepolia
               </button>
             </div>
           ) : (
@@ -479,7 +479,7 @@ export default function ApprovalsPage() {
                   sk-ledge // Internal Audit
                 </p>
                 <a
-                  href={`https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`}
+                  href={explorerAddressUrl(CONTRACT_ADDRESS)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-1 text-[10px] font-medium text-primary transition-colors hover:text-primary/80"
@@ -545,7 +545,7 @@ export default function ApprovalsPage() {
                     label: "Blockchain",
                     value: txHash ? (
                       <a
-                        href={`https://sepolia.etherscan.io/tx/${txHash}`}
+                        href={explorerTxUrl(txHash)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 font-bold text-primary underline"

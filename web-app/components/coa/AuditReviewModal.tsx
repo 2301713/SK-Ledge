@@ -305,7 +305,7 @@ export default function AuditReviewModal({
                 Ledger Transaction
               </p>
               <a
-                href={`https://sepolia.etherscan.io/tx/${txHash}`}
+                href={`https://sepolia.basescan.org/tx/${txHash}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-1 inline-block break-all font-mono text-[11px] font-semibold text-primary underline"

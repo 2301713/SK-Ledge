@@ -3,15 +3,29 @@ import * as fs from "fs";
 import * as path from "path";
 import hre from "hardhat";
 import { ethers } from "ethers";
+import {
+  assertExpectedChainId,
+  contractAddressFromEnv,
+  getNetworkProfile,
+  privateKeyForProfile,
+  rpcUrlForProfile,
+  validatePrivateKey,
+} from "./lib/networkConfig.js";
 
 /**
- * Automated Sepolia journey: grants, ceiling, allocation, expense, award,
- * COA confirmation, negative checks, and an evidence file.
+ * Automated Sepolia or Base Sepolia journey: grants, ceiling, allocation,
+ * expense, award, COA confirmation, negative checks, and an evidence file.
  *
- * This writes REAL testnet records. Required env:
+ * This writes REAL testnet records. Required env for `--network sepolia`:
  *   SEPOLIA_RPC_URL
- *   DEPLOYER_PRIVATE_KEY (contract owner, funded)
+ *   DEPLOYER_PRIVATE_KEY or SEPOLIA_PRIVATE_KEY (contract owner, funded)
  *   NEXT_PUBLIC_CONTRACT_ADDRESS
+ *   E2E_BARANGAY (a registered canonical barangay)
+ *
+ * Required env for `--network baseSepolia`:
+ *   BASE_SEPOLIA_RPC_URL
+ *   BASE_SEPOLIA_PRIVATE_KEY (contract owner, funded)
+ *   BASE_SEPOLIA_CONTRACT_ADDRESS (fresh dedicated test contract)
  *   E2E_BARANGAY (a registered canonical barangay)
  *
  * Optional env:
@@ -22,10 +36,10 @@ import { ethers } from "ethers";
  *   E2E_OFFICIAL_PRIVATE_KEY      reuse a funded test official
  *   E2E_APPROVER_PRIVATE_KEY      reuse a funded test approver
  *   E2E_EVIDENCE_PATH             default blockchain/e2e-evidence.json
+ *                                 (or base-sepolia-e2e-evidence.json on Base Sepolia)
  *   E2E_REVOKE_AFTER=true         revoke the grants when finished
  */
 
-const SEPOLIA_CHAIN_ID = 11155111n;
 const FUNDING_WEI = ethers.parseEther("0.01");
 const MIN_BALANCE_WEI = ethers.parseEther("0.002");
 
@@ -38,6 +52,7 @@ type JourneyRecord = {
 
 const evidence: {
   startedAt: string;
+  network: string;
   contract: string;
   chainId: number;
   barangay: string;
@@ -53,6 +68,7 @@ const evidence: {
   finishedAt?: string;
 } = {
   startedAt: new Date().toISOString(),
+  network: "",
   contract: "",
   chainId: 0,
   barangay: "",
@@ -107,11 +123,13 @@ function errorText(error: unknown): string {
 }
 
 async function main(): Promise<void> {
-  const rpcUrl = requiredEnv("SEPOLIA_RPC_URL");
-  const privateKey =
-    process.env.DEPLOYER_PRIVATE_KEY?.trim() ||
-    requiredEnv("SEPOLIA_PRIVATE_KEY");
-  const contractAddress = requiredEnv("NEXT_PUBLIC_CONTRACT_ADDRESS");
+  const profile = getNetworkProfile(hre.globalOptions.network);
+  const rpcUrl = rpcUrlForProfile(profile);
+  const privateKey = validatePrivateKey(
+    privateKeyForProfile(profile),
+    profile.privateKeyEnvs.join(" or ")
+  );
+  const contractAddress = contractAddressFromEnv(profile.contractAddressEnv);
   const barangay = requiredEnv("E2E_BARANGAY");
   const ceiling = optionalBigInt("E2E_CEILING_CENTAVOS", "100000000");
   const allocationAmount = optionalBigInt(
@@ -131,11 +149,7 @@ async function main(): Promise<void> {
 
   const provider = new ethers.JsonRpcProvider(rpcUrl);
   const network = await provider.getNetwork();
-  if (network.chainId !== SEPOLIA_CHAIN_ID) {
-    throw new Error(
-      `Expected Sepolia (chain ID ${SEPOLIA_CHAIN_ID}), received ${network.chainId}.`,
-    );
-  }
+  assertExpectedChainId(profile, network.chainId);
 
   const artifact = await hre.artifacts.readArtifact("SkLedge");
   const owner = new ethers.Wallet(privateKey, provider);
@@ -154,11 +168,13 @@ async function main(): Promise<void> {
     );
   }
 
+  evidence.network = profile.key;
   evidence.contract = contractAddress;
   evidence.chainId = Number(network.chainId);
   evidence.barangay = barangay;
   evidence.ceilingCentavos = ceiling.toString();
 
+  console.log(`Network:  ${profile.label} (chain ID ${network.chainId})`);
   console.log(`Contract: ${contractAddress}`);
   console.log(`Barangay: ${barangay}`);
   console.log(`Owner:    ${owner.address}`);
@@ -166,7 +182,7 @@ async function main(): Promise<void> {
   const ownerBalance = await provider.getBalance(owner.address);
   if (ownerBalance < FUNDING_WEI * BigInt(3)) {
     throw new Error(
-      `Owner balance ${ethers.formatEther(ownerBalance)} ETH is too low; fund it with Sepolia ETH first.`,
+      `Owner balance ${ethers.formatEther(ownerBalance)} ETH is too low; fund it with ${profile.label} ETH first.`,
     );
   }
 
@@ -508,7 +524,8 @@ async function main(): Promise<void> {
 
   evidence.finishedAt = new Date().toISOString();
   const evidencePath = path.resolve(
-    process.env.E2E_EVIDENCE_PATH?.trim() || "e2e-evidence.json",
+    process.env.E2E_EVIDENCE_PATH?.trim() ||
+      profile.defaultE2EEvidencePath,
   );
   fs.writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`);
 

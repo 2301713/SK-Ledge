@@ -9,7 +9,7 @@ import {
   useChainId,
   useSwitchChain,
 } from "wagmi";
-import { sepolia } from "wagmi/chains";
+import { ACTIVE_CHAIN_ID, explorerTxUrl } from "@/lib/chainConfig";
 import {
   FolderPlus,
   Layers,
@@ -150,7 +150,7 @@ export default function AllocateFundsForm({
   const headroomAfterCentavos =
     Number(remainingCentavos) - reviewAmountCentavos;
 
-  const isWrongNetwork = chainId !== sepolia.id;
+  const isWrongNetwork = chainId !== ACTIVE_CHAIN_ID;
 
   const handleNext = () => {
     setFormError("");
@@ -211,7 +211,7 @@ export default function AllocateFundsForm({
     setFormError("");
 
     if (isWrongNetwork) {
-      switchChain({ chainId: sepolia.id });
+      switchChain({ chainId: ACTIVE_CHAIN_ID });
       return;
     }
 
@@ -622,15 +622,15 @@ export default function AllocateFundsForm({
             <div className="mt-6 p-4 bg-success/10 border border-success/30 rounded-2xl flex items-center justify-between text-xs font-bold text-success">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-5 h-5 text-success shrink-0" />
-                Budget allocation successfully recorded on Sepolia!
+                Budget allocation successfully recorded on Base Sepolia!
               </div>
               <a
-                href={`https://sepolia.etherscan.io/tx/${hash}`}
+                href={explorerTxUrl(hash)}
                 target="_blank"
                 rel="noreferrer"
                 className="underline flex items-center gap-1 text-success"
               >
-                View Etherscan <ExternalLink className="w-3.5 h-3.5" />
+                View on BaseScan <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
           )}

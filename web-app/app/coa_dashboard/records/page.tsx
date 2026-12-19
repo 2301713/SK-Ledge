@@ -416,7 +416,7 @@ export default function CoaRecordsPage() {
                     {typeof record.blockchain_tx_hash === "string" &&
                     record.blockchain_tx_hash ? (
                       <a
-                        href={`https://sepolia.etherscan.io/tx/${record.blockchain_tx_hash}`}
+                        href={`https://sepolia.basescan.org/tx/${record.blockchain_tx_hash}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Verify transaction on Etherscan"

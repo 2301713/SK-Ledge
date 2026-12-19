@@ -1,5 +1,5 @@
 /**
- * Verifies a completed Sepolia journey after "Reconcile ledger" has run.
+ * Verifies a completed Base Sepolia journey after "Reconcile ledger" has run.
  *
  * Usage:
  *   node scripts/verify-journey.mjs [path-to-e2e-evidence.json]
@@ -21,7 +21,7 @@ const TABLE_BY_TYPE = {
 
 const root = path.resolve(import.meta.dirname, "..");
 const evidencePath = path.resolve(
-  process.argv[2] || path.join(root, "..", "blockchain", "e2e-evidence.json"),
+  process.argv[2] || path.join(root, "..", "blockchain", "base-sepolia-e2e-evidence.json"),
 );
 
 if (!fs.existsSync(evidencePath)) {

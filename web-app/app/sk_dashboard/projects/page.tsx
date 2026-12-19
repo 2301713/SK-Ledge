@@ -715,7 +715,7 @@ export default function ProjectsPage() {
                         </p>
                       </div>
                       <a
-                        href={`https://sepolia.etherscan.io/tx/${project.award_tx_hash}`}
+                        href={`https://sepolia.basescan.org/tx/${project.award_tx_hash}`}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"

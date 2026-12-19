@@ -1,49 +1,47 @@
 import "dotenv/config";
 import hre from "hardhat";
 import { ethers } from "ethers";
+import {
+  assertExpectedChainId,
+  contractAddressFromEnv as guardedContractAddressFromEnv,
+  createGuardedProvider,
+  getNetworkProfile,
+  type NetworkProfile,
+  privateKeyForProfile,
+  requiredEnv,
+  SEPOLIA_CHAIN_ID as SEPOLIA_CHAIN_ID_VALUE,
+  validatePrivateKey,
+} from "./networkConfig.js";
 
-export const SEPOLIA_CHAIN_ID = 11155111n;
-
-export function requiredEnv(name: string): string {
-  const value = process.env[name]?.trim();
-  if (!value) {
-    throw new Error(`${name} must be set in the environment.`);
-  }
-  return value;
-}
+export const SEPOLIA_CHAIN_ID = SEPOLIA_CHAIN_ID_VALUE;
+export { requiredEnv };
 
 /**
- * Resolves the live contract from NEXT_PUBLIC_CONTRACT_ADDRESS so operational
- * scripts never fall back to a stale Ignition deployment folder.
+ * Resolves the live contract from the network's dedicated address variable so
+ * operational scripts never fall back to a stale Ignition deployment folder.
  */
-export function contractAddressFromEnv(): string {
-  const address = requiredEnv("NEXT_PUBLIC_CONTRACT_ADDRESS");
-  if (
-    !ethers.isAddress(address) ||
-    address.toLowerCase() === ethers.ZeroAddress
-  ) {
-    throw new Error(
-      "NEXT_PUBLIC_CONTRACT_ADDRESS must be a valid nonzero Ethereum address."
-    );
-  }
-  return ethers.getAddress(address);
+export function contractAddressFromEnv(
+  envName = "NEXT_PUBLIC_CONTRACT_ADDRESS"
+): string {
+  return guardedContractAddressFromEnv(envName);
 }
 
 export async function sepoliaProvider(): Promise<ethers.JsonRpcProvider> {
-  const provider = new ethers.JsonRpcProvider(requiredEnv("SEPOLIA_RPC_URL"));
-  const network = await provider.getNetwork();
-  if (network.chainId !== SEPOLIA_CHAIN_ID) {
-    throw new Error(
-      `Expected Sepolia (chain ID ${SEPOLIA_CHAIN_ID}), received ${network.chainId}.`
-    );
-  }
-  return provider;
+  return createGuardedProvider(getNetworkProfile("sepolia"));
 }
 
-export function deployerPrivateKey(): string {
-  return (
-    process.env.DEPLOYER_PRIVATE_KEY?.trim() ||
-    requiredEnv("SEPOLIA_PRIVATE_KEY")
+export async function providerForProfile(
+  profile: NetworkProfile
+): Promise<ethers.JsonRpcProvider> {
+  return createGuardedProvider(profile);
+}
+
+export function deployerPrivateKey(
+  profile: NetworkProfile = getNetworkProfile("sepolia")
+): string {
+  return validatePrivateKey(
+    privateKeyForProfile(profile),
+    profile.privateKeyEnvs[0]
   );
 }
 
@@ -61,26 +59,42 @@ export function parseAuthorizationStatus(name: string): boolean {
 /**
  * Connects the deployer wallet to the configured live contract and refuses to
  * continue unless that wallet is the contract owner (every authorization call
- * is onlyOwner).
+ * is onlyOwner). The network comes from `--network` (sepolia or baseSepolia).
  */
-export async function connectAsOwner(): Promise<{
+export async function connectAsOwner(profile?: NetworkProfile): Promise<{
   contract: ethers.Contract;
   signer: ethers.Wallet;
   provider: ethers.JsonRpcProvider;
   contractAddress: string;
+  profile: NetworkProfile;
 }> {
-  const provider = await sepoliaProvider();
-  const signer = new ethers.Wallet(deployerPrivateKey(), provider);
-  const contractAddress = contractAddressFromEnv();
+  const selectedProfile =
+    profile ?? getNetworkProfile(hre.globalOptions.network);
+  const provider = await providerForProfile(selectedProfile);
+  const signer = new ethers.Wallet(
+    deployerPrivateKey(selectedProfile),
+    provider
+  );
+  const contractAddress = guardedContractAddressFromEnv(
+    selectedProfile.contractAddressEnv
+  );
   const artifact = await hre.artifacts.readArtifact("SkLedge");
   const contract = new ethers.Contract(contractAddress, artifact.abi, signer);
 
   const owner: string = await contract.owner();
   if (owner.toLowerCase() !== signer.address.toLowerCase()) {
     throw new Error(
-      `Deployer ${signer.address} is not the contract owner (${owner}) on ${contractAddress}.`
+      `Deployer ${signer.address} is not the contract owner (${owner}) on ${contractAddress}`
     );
   }
 
-  return { contract, signer, provider, contractAddress };
+  return {
+    contract,
+    signer,
+    provider,
+    contractAddress,
+    profile: selectedProfile,
+  };
 }
+
+export { assertExpectedChainId };

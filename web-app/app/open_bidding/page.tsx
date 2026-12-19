@@ -224,7 +224,7 @@ export default function BiddingPortal() {
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-secondary-foreground">
                 <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                Sepolia verified
+                Base Sepolia verified
               </span>
             </div>
           </div>

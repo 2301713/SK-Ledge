@@ -12,7 +12,7 @@ const STEPS = [
     icon: Wallet,
     title: "Log Everything On-Chain",
     description:
-      "Record projects, budgets, and expenses straight onto the secured Sepolia ledger — tamper-proof by design.",
+      "Record projects, budgets, and expenses straight onto the secured Base Sepolia ledger — tamper-proof by design.",
   },
   {
     icon: ShieldCheck,

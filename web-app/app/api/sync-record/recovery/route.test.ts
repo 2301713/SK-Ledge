@@ -313,21 +313,21 @@ describe("POST /api/sync-record/recovery replay", () => {
   it("records a failed attempt and mirrors the sync status", async () => {
     state.sync = {
       status: 422,
-      body: { error: "Transaction receipt not found on Sepolia network." },
+      body: { error: "Transaction receipt not found on Base Sepolia network." },
     };
 
     const { status, body } = await retry({ id: FAILURE_ID });
 
     expect(status).toBe(422);
     expect(body.error).toBe(
-      "Transaction receipt not found on Sepolia network.",
+      "Transaction receipt not found on Base Sepolia network.",
     );
     const update = db().updated.find(
       (entry) => entry.table === "blockchain_sync_failures",
     );
     expect(update?.patch).toMatchObject({
       attempts: 3,
-      last_error: "Transaction receipt not found on Sepolia network.",
+      last_error: "Transaction receipt not found on Base Sepolia network.",
     });
     expect(update?.patch).not.toHaveProperty("status");
   });

@@ -60,15 +60,15 @@ describe("describeWalletError", () => {
   it("detects an unsupported network", () => {
     expect(
       describeWalletError({
-        message: "Chain mismatch: Expected chain 11155111",
+        message: "Chain mismatch: Expected chain 84532",
       }),
-    ).toContain("Sepolia");
+    ).toContain("Base Sepolia");
   });
 
   it("detects insufficient gas funds", () => {
     expect(
       describeWalletError({ details: "insufficient funds for gas * price" }),
-    ).toContain("Sepolia ETH");
+    ).toContain("Base Sepolia ETH");
   });
 
   it("returns the fallback for an unrecognised failure", () => {

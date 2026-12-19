@@ -5,6 +5,11 @@
   "main": "index.js",
   "scripts": {
     "test": "hardhat test",
+    "deploy:base-sepolia": "hardhat run scripts/deploy-base-sepolia.ts --network baseSepolia",
+    "verify-deployment:base-sepolia": "hardhat run scripts/verify-base-sepolia.ts --network baseSepolia",
+    "setup-base-sepolia": "hardhat run scripts/setupRolesAndCeilings.ts --network baseSepolia",
+    "register-barangays:base-sepolia": "hardhat run scripts/registerCanonicalBarangays.ts --network baseSepolia",
+    "e2e:base-sepolia": "hardhat run scripts/run-e2e-journey.ts --network baseSepolia",
     "e2e:sepolia": "hardhat run scripts/run-e2e-journey.ts --network sepolia",
     "export-abi": "hardhat compile && hardhat run scripts/export-abi.ts",
     "verify-deployment": "hardhat run scripts/verify-deployment.ts --network sepolia",

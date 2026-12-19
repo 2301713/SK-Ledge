@@ -564,7 +564,7 @@ describe("POST /api/sync-record blockchain verification", () => {
     const { status, body: responseBody } = await call(payload());
 
     expect(status).toBe(422);
-    expect(responseBody.error).toContain("not found on Sepolia");
+    expect(responseBody.error).toContain("not found on Base Sepolia");
   });
 
   it("returns 422 when the receipt is not found", async () => {

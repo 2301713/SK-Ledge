@@ -223,7 +223,7 @@ export default function AllocationsPage() {
         <PageHeader
           eyebrow="SK Officials"
           title="Fund Allocations"
-          subtitle="Record ABYIP fund allocations for your barangay directly on the Sepolia ledger."
+          subtitle="Record ABYIP fund allocations for your barangay directly on the Base Sepolia ledger."
         />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-4">
@@ -334,7 +334,7 @@ export default function AllocationsPage() {
                       <td className="whitespace-nowrap px-4 py-2.5">
                         {record.blockchain_tx_hash ? (
                           <a
-                            href={`https://sepolia.etherscan.io/tx/${record.blockchain_tx_hash}`}
+                            href={`https://sepolia.basescan.org/tx/${record.blockchain_tx_hash}`}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1.5 text-xs font-bold text-primary underline-offset-2 hover:underline"

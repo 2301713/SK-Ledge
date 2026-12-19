@@ -18,6 +18,8 @@
 
 # E2E evidence output
 /e2e-evidence.json
+/base-sepolia-e2e-evidence.json
+/base-sepolia-deployment-evidence.json
 
 # Environment files
 .env
@@ -36,3 +38,6 @@
 
 # Snapshot cheatcodes output
 /snapshots
+
+# Local Base Sepolia UAT test wallets (contains private keys)
+/base-sepolia-uat-wallets.json

@@ -54,7 +54,7 @@ const REVERT_MESSAGES: ReadonlyArray<{ match: string; message: string }> = [
   {
     match: "insufficient funds",
     message:
-      "This wallet does not have enough Sepolia ETH to pay for the transaction.",
+      "This wallet does not have enough Base Sepolia ETH to pay for the transaction.",
   },
 ];
 
@@ -114,7 +114,7 @@ export function describeWalletError(
     combined.includes("current chain") ||
     combined.includes("does not match the target chain")
   ) {
-    return "Switch your wallet to the Sepolia test network and try again.";
+    return "Switch your wallet to the Base Sepolia test network and try again.";
   }
 
   const match = REVERT_MESSAGES.find((entry) =>

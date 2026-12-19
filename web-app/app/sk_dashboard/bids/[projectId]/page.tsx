@@ -634,7 +634,7 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
                             )}
                           </button>
                           <p className="text-xs leading-relaxed text-secondary-foreground">
-                            This will record the award on the Sepolia ledger
+                            This will record the award on the Base Sepolia ledger
                             before finalizing.
                           </p>
                         </div>
@@ -643,7 +643,7 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
                     {bid.status === 'won' && project.award_tx_hash && (
                       <div className="mt-4 border-t border-border pt-4">
                         <a
-                          href={`https://sepolia.etherscan.io/tx/${project.award_tx_hash}`}
+                          href={`https://sepolia.basescan.org/tx/${project.award_tx_hash}`}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-success/10 px-4 py-2 text-center text-xs font-bold text-success transition-all hover:bg-success/20 sm:w-auto"

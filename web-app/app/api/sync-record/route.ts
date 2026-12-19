@@ -11,7 +11,7 @@ import {
   TransactionNotFoundError,
   TransactionReceiptNotFoundError,
 } from "viem";
-import { sepolia } from "viem/chains";
+import { ACTIVE_CHAIN } from "@/lib/chainConfig";
 import { SK_LEDGE_ABI, CONTRACT_ADDRESS } from "@/lib/contractConfig";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import {
@@ -419,9 +419,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const rpcUrl = process.env.SEPOLIA_RPC_URL || "https://rpc.sepolia.org";
+    const rpcUrl =
+      process.env.BASE_SEPOLIA_RPC_URL || "https://sepolia.base.org";
     const publicClient = createPublicClient({
-      chain: sepolia,
+      chain: ACTIVE_CHAIN,
       transport: http(rpcUrl),
     });
 
@@ -438,12 +439,12 @@ export async function POST(req: NextRequest) {
         error instanceof TransactionReceiptNotFoundError
       ) {
         return errorResponse(
-          "Transaction receipt not found on Sepolia network.",
+          "Transaction receipt not found on Base Sepolia network.",
           422,
         );
       }
 
-      console.error("Sepolia transaction verification failed.", {
+      console.error("Base Sepolia transaction verification failed.", {
         errorName: error instanceof Error ? error.name : "UnknownError",
       });
       return errorResponse("Blockchain verification service unavailable.", 503);

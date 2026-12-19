@@ -16,7 +16,7 @@ import {
   useAccount,
   usePublicClient,
 } from "wagmi";
-import { sepolia } from "wagmi/chains";
+import { ACTIVE_CHAIN_ID } from "@/lib/chainConfig";
 import { CONTRACT_ADDRESS, SK_LEDGE_ABI } from "@/lib/contractConfig";
 import { syncRecord } from "@/lib/syncRecord";
 import { canonicalizeBarangay } from "@/lib/batangasBarangays";
@@ -198,8 +198,8 @@ export default function ExpensesPage() {
     if (!isConnected || !address) {
       return "Connect the wallet bound to your profile before logging an expense.";
     }
-    if (chainId !== sepolia.id) {
-      return "Switch MetaMask to the Sepolia network before logging an expense.";
+    if (chainId !== ACTIVE_CHAIN_ID) {
+      return "Switch MetaMask to the Base Sepolia network before logging an expense.";
     }
     if (!currentUser?.wallet_address) {
       return "No blockchain wallet is bound to your profile. Bind one on the Account page first.";
@@ -814,7 +814,7 @@ export default function ExpensesPage() {
         <PageHeader
           eyebrow="SK Officials"
           title="Expense Logger"
-          subtitle="Record transactions with digital receipts, secured on the Sepolia ledger."
+          subtitle="Record transactions with digital receipts, secured on the Base Sepolia ledger."
         />
 
         {walletIssue && (
@@ -1221,10 +1221,10 @@ export default function ExpensesPage() {
             <div className="flex items-center justify-between rounded-xl border border-success/30 bg-success/10 p-4 text-sm font-bold text-success">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />
-                Expense successfully recorded on Sepolia!
+                Expense successfully recorded on Base Sepolia!
               </div>
               <a
-                href={`https://sepolia.etherscan.io/tx/${hash}`}
+                href={`https://sepolia.basescan.org/tx/${hash}`}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-1 text-success underline"

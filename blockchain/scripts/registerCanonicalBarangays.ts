@@ -5,6 +5,13 @@ import {
   BATANGAS_BARANGAY_IDENTITIES,
   getUniqueBarangayAlias,
 } from "../../web-app/lib/batangasBarangays.js";
+import {
+  assertExpectedChainId,
+  contractAddressFromEnv,
+  getNetworkProfile,
+  privateKeyForProfile,
+  validatePrivateKey,
+} from "./lib/networkConfig.js";
 
 const BATCH_SIZE = 20;
 const READ_CONCURRENCY = 2;
@@ -77,29 +84,17 @@ function requiredEnvironmentValue(name: string): string {
 }
 
 async function main(): Promise<void> {
-  const contractAddress = requiredEnvironmentValue(
-    "NEXT_PUBLIC_CONTRACT_ADDRESS",
-  );
-  if (
-    !ethers.isAddress(contractAddress) ||
-    contractAddress.toLowerCase() === ethers.ZeroAddress
-  ) {
-    throw new Error(
-      "NEXT_PUBLIC_CONTRACT_ADDRESS must be a valid nonzero Ethereum address.",
-    );
-  }
+  const profile = getNetworkProfile(hre.globalOptions.network);
+  const contractAddress = contractAddressFromEnv(profile.contractAddressEnv);
 
-  const rpcUrl = requiredEnvironmentValue("SEPOLIA_RPC_URL");
-  const privateKey =
-    process.env.DEPLOYER_PRIVATE_KEY?.trim() ||
-    requiredEnvironmentValue("SEPOLIA_PRIVATE_KEY");
+  const rpcUrl = requiredEnvironmentValue(profile.rpcEnv);
+  const privateKey = validatePrivateKey(
+    privateKeyForProfile(profile),
+    profile.privateKeyEnvs.join(" or "),
+  );
   const provider = new ethers.JsonRpcProvider(rpcUrl);
   const network = await provider.getNetwork();
-  if (network.chainId !== 11155111n) {
-    throw new Error(
-      `Expected Sepolia (chain ID 11155111), received ${network.chainId}.`,
-    );
-  }
+  assertExpectedChainId(profile, network.chainId);
 
   const deployer = new ethers.Wallet(privateKey, provider);
   const artifact = await hre.artifacts.readArtifact("SkLedge");

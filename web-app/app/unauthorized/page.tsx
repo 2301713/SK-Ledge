@@ -164,7 +164,7 @@ export default async function UnauthorizedPage({
 
         <div className="mt-6 flex items-center justify-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-secondary-foreground/80">
           <span className="h-1 w-1 rounded-full bg-tertiary" />
-          Sepolia ledger
+          Base Sepolia ledger
           <span className="h-1 w-1 rounded-full bg-border" />
           Permission-controlled access
         </div>

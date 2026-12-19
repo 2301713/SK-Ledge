@@ -705,7 +705,7 @@ export default function DisbursementsPage() {
               label: "Blockchain",
               value: detailsExpense.txHash ? (
                 <a
-                  href={`https://sepolia.etherscan.io/tx/${detailsExpense.txHash}`}
+                  href={`https://sepolia.basescan.org/tx/${detailsExpense.txHash}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 font-bold text-primary underline"
