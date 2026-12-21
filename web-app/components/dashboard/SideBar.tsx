@@ -33,6 +33,7 @@ import {
   BookOpen,
   PiggyBank,
   Landmark,
+  Users,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -216,6 +217,12 @@ const ROLE_LINKS: Record<
       icon: LayoutDashboard,
     },
     {
+      id: "id_41",
+      label: "Users",
+      href: "/admin_dashboard/users",
+      icon: Users,
+    },
+    {
       id: "id_34",
       label: "Categories",
       href: "/admin_dashboard/categories",
@@ -260,6 +267,7 @@ const LINK_GROUP: Record<string, string> = {
   id_19: "Account",
   id_26: "Account",
   id_28: "Administration",
+  id_41: "Administration",
   id_34: "Administration",
   id_35: "Administration",
 };
