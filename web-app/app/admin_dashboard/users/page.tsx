@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import SideBar from "@/components/dashboard/SideBar";
@@ -13,7 +13,16 @@ import StatusBadge from "@/components/dashboard/ui/StatusBadge";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/lib/useAuthStore";
 import { useToast } from "@/lib/useToast";
-import { AlertTriangle, Loader2, Trash2, Users, X } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Loader2,
+  RefreshCw,
+  Search,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 
 interface UserRow {
   id: string;
@@ -27,6 +36,8 @@ interface UserRow {
   avatar_url?: string | null;
 }
 
+type StatusFilter = "all" | "pending" | "approved" | "rejected";
+
 const PAGE_SIZE = 10;
 
 const normalizeStatus = (value?: string | null) => {
@@ -36,6 +47,9 @@ const normalizeStatus = (value?: string | null) => {
   }
   return normalized;
 };
+
+const formatRole = (value?: string | null) =>
+  (value || "Unknown").replace(/_/g, " ");
 
 export default function AdminUsersPage() {
   const router = useRouter();
@@ -50,13 +64,24 @@ export default function AdminUsersPage() {
 
   const [users, setUsers] = useState<UserRow[]>([]);
   const [page, setPage] = useState(1);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [accountToDelete, setAccountToDelete] = useState<UserRow | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const authAttemptedRef = useRef(false);
+  const lastLoadKeyRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (lastLoadKeyRef.current === reloadKey) return;
+    lastLoadKeyRef.current = reloadKey;
+
     const loadUser = async () => {
       try {
+        setLoadError(null);
+
         const {
           data: { user },
           error: authError,
@@ -109,27 +134,79 @@ export default function AdminUsersPage() {
         setUsers((userRows as UserRow[]) || []);
       } catch (error) {
         console.error("Failed to load admin users", error);
-        toast.error("Could not load the user directory.");
+        const message = "Could not load the user directory.";
+        setLoadError(message);
+        toast.error(message);
       } finally {
+        setHasLoaded(true);
         setIsLoading(false);
       }
     };
 
-    if (!authAttemptedRef.current) {
-      authAttemptedRef.current = true;
-      loadUser();
-    }
-  }, [router, setCurrentUser, setIsLoading, setUserProfile, toast]);
+    void loadUser();
+  }, [reloadKey, router, setCurrentUser, setIsLoading, setUserProfile, toast]);
 
-  const totalPages = Math.max(1, Math.ceil(users.length / PAGE_SIZE));
+  const filteredUsers = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return users.filter((account) => {
+      const matchesStatus =
+        statusFilter === "all" ||
+        normalizeStatus(account.approval_status) === statusFilter;
+
+      if (!matchesStatus) return false;
+      if (!query) return true;
+
+      const searchable = [
+        account.full_name,
+        account.username,
+        account.email,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      return searchable.includes(query);
+    });
+  }, [users, searchQuery, statusFilter]);
+
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 || statusFilter !== "all";
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredUsers.length / PAGE_SIZE),
+  );
   const currentPage = Math.min(page, totalPages);
-  const pagedUsers = users.slice(
+  const pagedUsers = filteredUsers.slice(
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE,
   );
 
+  const emptyMessage =
+    users.length === 0
+      ? "No registered accounts found."
+      : "No accounts match your search or filter.";
+
+  const handleRetry = () => {
+    setHasLoaded(false);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
+
+  const clearFilters = () => {
+    setSearchQuery("");
+    setStatusFilter("all");
+    setPage(1);
+  };
+
+  const openDeleteModal = (account: UserRow) => {
+    setAccountToDelete(account);
+    setDeleteModalOpen(true);
+  };
+
   const closeDeleteModal = () => {
-    if (isDeleting) return;
+    setDeleteModalOpen(false);
     setAccountToDelete(null);
   };
 
@@ -154,7 +231,7 @@ export default function AdminUsersPage() {
       }
 
       setUsers((prev) => prev.filter((user) => user.id !== target.id));
-      setAccountToDelete(null);
+      setDeleteModalOpen(false);
       toast.success(
         `Deleted rejected account for ${target.full_name || target.email}.`,
       );
@@ -167,7 +244,12 @@ export default function AdminUsersPage() {
     }
   };
 
-  if (isLoading) return <LogoLoader />;
+  if (isLoading || !hasLoaded) return <LogoLoader />;
+
+  const accountCount = users.length;
+  const accountSubtitle = `${accountCount} registered ${
+    accountCount === 1 ? "account" : "accounts"
+  } across the SK-Ledge platform.`;
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row gap-2 dashboard-canvas p-2 sm:gap-4 sm:p-4">
@@ -184,7 +266,7 @@ export default function AdminUsersPage() {
           variant="hero"
           eyebrow="Admin Dashboard"
           title="All Users"
-          subtitle={`${users.length} registered account(s) across the SK-Ledge platform.`}
+          subtitle={accountSubtitle}
           badge={{
             label: "Official workspace",
             value: "System Administrator",
@@ -199,135 +281,308 @@ export default function AdminUsersPage() {
             subtitle="View every SK-Ledge account across all roles and approval statuses."
           />
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
-                    Name
-                  </th>
-                  <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
-                    Role
-                  </th>
-                  <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
-                    Barangay
-                  </th>
-                  <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
-                    Approval
-                  </th>
-                  <th className="px-3 py-3 text-right text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
-                    Access
-                  </th>
-                  <th className="px-3 py-3 text-right text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {pagedUsers.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={6}
-                      className="px-3 py-10 text-center text-sm text-secondary-foreground"
+          {loadError ? (
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-danger/20 bg-danger/5 px-4 py-10 text-center">
+              <AlertCircle className="h-8 w-8 text-danger" />
+              <div>
+                <p className="text-sm font-bold text-primary-foreground">
+                  Could not load users
+                </p>
+                <p className="mt-1 text-sm text-secondary-foreground">
+                  {loadError}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Try again
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="relative min-w-0 flex-1">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary-foreground"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(event) => {
+                      setSearchQuery(event.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Search by name, username, or email"
+                    aria-label="Search accounts"
+                    className="w-full rounded-xl border border-border bg-white py-2.5 pl-10 pr-3 text-sm font-medium text-primary-foreground outline-none transition placeholder:text-secondary-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <select
+                    value={statusFilter}
+                    onChange={(event) => {
+                      setStatusFilter(event.target.value as StatusFilter);
+                      setPage(1);
+                    }}
+                    aria-label="Filter by approval status"
+                    className="rounded-xl border border-border bg-white px-3 py-2.5 text-sm font-semibold text-primary-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  >
+                    <option value="all">All statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      className="rounded-xl border border-border bg-white px-3 py-2.5 text-xs font-semibold text-secondary-foreground transition hover:bg-secondary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
-                      No registered accounts found.
-                    </td>
-                  </tr>
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* DESKTOP TABLE */}
+              <div className="hidden overflow-x-auto lg:block">
+                <table className="w-full min-w-[820px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
+                        Name
+                      </th>
+                      <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
+                        Role
+                      </th>
+                      <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
+                        Barangay
+                      </th>
+                      <th className="px-3 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
+                        Approval
+                      </th>
+                      <th className="px-3 py-3 text-right text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
+                        Access
+                      </th>
+                      <th className="px-3 py-3 text-right text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-foreground">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {pagedUsers.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-3 py-10 text-center text-sm text-secondary-foreground"
+                        >
+                          {emptyMessage}
+                        </td>
+                      </tr>
+                    ) : (
+                      pagedUsers.map((account) => {
+                        const status = normalizeStatus(
+                          account.approval_status,
+                        );
+                        const displayName =
+                          account.full_name || account.email || "Unnamed account";
+
+                        return (
+                          <tr
+                            key={account.id}
+                            className="transition hover:bg-secondary/40"
+                          >
+                            <td className="px-3 py-2.5">
+                              <div className="flex items-center gap-3">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-xs font-bold text-white">
+                                  {account.avatar_url ? (
+                                    <Image
+                                      src={account.avatar_url}
+                                      alt={displayName}
+                                      width={36}
+                                      height={36}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    displayName.charAt(0).toUpperCase()
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="break-words font-semibold text-primary-foreground">
+                                    {displayName}
+                                  </p>
+                                  <p className="break-all text-xs text-secondary-foreground">
+                                    {account.email}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-3 py-2.5 text-primary-foreground">
+                              {formatRole(account.role_type)}
+                            </td>
+                            <td className="px-3 py-2.5 text-primary-foreground">
+                              {account.barangay || "N/A"}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <StatusBadge status={status} showDot />
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              <span
+                                className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                                  account.account_status === false
+                                    ? "bg-danger/10 text-danger"
+                                    : "bg-success/10 text-success"
+                                }`}
+                              >
+                                {account.account_status === false
+                                  ? "Disabled"
+                                  : "Active"}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              {status === "rejected" ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openDeleteModal(account)}
+                                  aria-label={`Delete rejected account for ${displayName}`}
+                                  className="inline-flex items-center gap-1.5 rounded-xl border border-danger/40 bg-white px-2.5 py-1.5 text-xs font-bold text-danger transition hover:bg-danger hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Delete
+                                </button>
+                              ) : (
+                                <span className="text-xs text-secondary-foreground">
+                                  —
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* MOBILE CARDS */}
+              <div className="space-y-3 lg:hidden">
+                {pagedUsers.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-border px-4 py-10 text-center text-sm text-secondary-foreground">
+                    {emptyMessage}
+                  </p>
                 ) : (
                   pagedUsers.map((account) => {
                     const status = normalizeStatus(account.approval_status);
+                    const displayName =
+                      account.full_name || account.email || "Unnamed account";
 
                     return (
-                      <tr
+                      <article
                         key={account.id}
-                        className="transition hover:bg-secondary/40"
+                        className="rounded-2xl border border-border bg-white p-4"
                       >
-                        <td className="px-3 py-2.5">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-xs font-bold text-white">
-                              {account.avatar_url ? (
-                                <Image
-                                  src={account.avatar_url}
-                                  alt={account.full_name}
-                                  width={36}
-                                  height={36}
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                (account.full_name || "?")
-                                  .charAt(0)
-                                  .toUpperCase()
-                              )}
-                            </div>
-                            <div>
-                              <p className="font-semibold text-primary-foreground">
-                                {account.full_name}
-                              </p>
-                              <p className="text-xs text-secondary-foreground">
-                                {account.email}
-                              </p>
-                            </div>
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-xs font-bold text-white">
+                            {account.avatar_url ? (
+                              <Image
+                                src={account.avatar_url}
+                                alt={displayName}
+                                width={40}
+                                height={40}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              displayName.charAt(0).toUpperCase()
+                            )}
                           </div>
-                        </td>
-                        <td className="px-3 py-2.5 text-primary-foreground">
-                          {account.role_type}
-                        </td>
-                        <td className="px-3 py-2.5 text-primary-foreground">
-                          {account.barangay || "N/A"}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <StatusBadge status={status} showDot />
-                        </td>
-                        <td className="px-3 py-2.5 text-right">
-                          <span
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                              account.account_status === false
-                                ? "bg-danger/10 text-danger"
-                                : "bg-success/10 text-success"
-                            }`}
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words font-semibold text-primary-foreground">
+                              {displayName}
+                            </p>
+                            <p className="break-all text-xs text-secondary-foreground">
+                              {account.email}
+                            </p>
+                          </div>
+                          <div className="shrink-0">
+                            <StatusBadge status={status} showDot />
+                          </div>
+                        </div>
+
+                        <dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-secondary/40 p-3 text-xs">
+                          <div>
+                            <dt className="font-bold uppercase tracking-wider text-secondary-foreground">
+                              Role
+                            </dt>
+                            <dd className="mt-1 font-semibold text-primary-foreground">
+                              {formatRole(account.role_type)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="font-bold uppercase tracking-wider text-secondary-foreground">
+                              Barangay
+                            </dt>
+                            <dd className="mt-1 font-semibold text-primary-foreground">
+                              {account.barangay || "N/A"}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="font-bold uppercase tracking-wider text-secondary-foreground">
+                              Access
+                            </dt>
+                            <dd className="mt-1">
+                              <span
+                                className={`inline-block rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                                  account.account_status === false
+                                    ? "bg-danger/10 text-danger"
+                                    : "bg-success/10 text-success"
+                                }`}
+                              >
+                                {account.account_status === false
+                                  ? "Disabled"
+                                  : "Active"}
+                              </span>
+                            </dd>
+                          </div>
+                        </dl>
+
+                        {status === "rejected" && (
+                          <button
+                            type="button"
+                            onClick={() => openDeleteModal(account)}
+                            aria-label={`Delete rejected account for ${displayName}`}
+                            className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-danger/40 bg-white px-3 py-2.5 text-xs font-bold text-danger transition hover:bg-danger hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
                           >
-                            {account.account_status === false
-                              ? "Disabled"
-                              : "Active"}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 text-right">
-                          {status === "rejected" ? (
-                            <button
-                              type="button"
-                              onClick={() => setAccountToDelete(account)}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-danger/40 bg-white px-2.5 py-1.5 text-xs font-bold text-danger transition hover:bg-danger hover:text-white"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              Delete
-                            </button>
-                          ) : (
-                            <span className="text-xs text-secondary-foreground">
-                              —
-                            </span>
-                          )}
-                        </td>
-                      </tr>
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete rejected account
+                          </button>
+                        )}
+                      </article>
                     );
                   })
                 )}
-              </tbody>
-            </table>
-          </div>
+              </div>
 
-          <TablePager
-            page={currentPage}
-            totalPages={totalPages}
-            totalItems={users.length}
-            pageSize={PAGE_SIZE}
-            onChange={setPage}
-            label="users"
-          />
+              <TablePager
+                page={currentPage}
+                totalPages={totalPages}
+                totalItems={filteredUsers.length}
+                pageSize={PAGE_SIZE}
+                onChange={setPage}
+                label="users"
+              />
+            </>
+          )}
         </Card>
       </main>
 
       <Modal
-        open={Boolean(accountToDelete)}
+        open={deleteModalOpen}
         onClose={closeDeleteModal}
         labelledBy="delete-rejected-account-title"
         size="sm"
@@ -368,14 +623,14 @@ export default function AdminUsersPage() {
                 </p>
 
                 <div className="mt-4 rounded-2xl border border-border bg-secondary/30 p-4">
-                  <p className="font-bold text-primary-foreground">
-                    {accountToDelete.full_name}
+                  <p className="break-words font-bold text-primary-foreground">
+                    {accountToDelete.full_name || accountToDelete.email}
                   </p>
                   <p className="mt-1 break-all text-xs text-secondary-foreground">
                     {accountToDelete.email}
                   </p>
                   <p className="mt-1 text-xs text-secondary-foreground">
-                    Role: {accountToDelete.role_type}
+                    Role: {formatRole(accountToDelete.role_type)}
                   </p>
                 </div>
 
@@ -390,7 +645,7 @@ export default function AdminUsersPage() {
                   type="button"
                   onClick={handleDelete}
                   disabled={isDeleting}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-danger px-4 py-3 text-sm font-bold text-white shadow-[0_6px_16px_-8px_rgba(220,38,38,0.6)] transition hover:bg-danger/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-danger px-4 py-3 text-sm font-bold text-white shadow-[0_6px_16px_-8px_rgba(220,38,38,0.6)] transition hover:bg-danger/90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isDeleting ? (
                     <>
@@ -408,7 +663,7 @@ export default function AdminUsersPage() {
                   type="button"
                   onClick={modalClose}
                   disabled={isDeleting}
-                  className="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:bg-secondary disabled:opacity-50"
+                  className="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
                 >
                   Cancel
                 </button>
