@@ -617,6 +617,24 @@ describe("POST /api/sync-record blockchain verification", () => {
     );
   });
 
+  it("accepts a routed allocation submitted by a relayer", async () => {
+    buildChain({
+      type: "Allocation",
+      routedThrough: DELEGATOR,
+      from: OTHER_ADDRESS,
+      official: OFFICIAL,
+    });
+
+    const { status, body: responseBody } = await call(
+      payload({ type: "allocation", expense_date: undefined }),
+    );
+
+    expect(status).toBe(201);
+    expect(responseBody.message).toBe(
+      "Record synchronized and verified successfully.",
+    );
+  });
+
   it("rejects a routed call that does not emit the contract's RecordAdded", async () => {
     buildChain({ routedThrough: DELEGATOR });
     state.chain.receipt = {

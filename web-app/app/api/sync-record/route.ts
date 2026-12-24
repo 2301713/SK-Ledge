@@ -540,9 +540,15 @@ export async function POST(req: NextRequest) {
 
       recordAddedEventCount += 1;
       const args = decodedLog.args;
-      if (
+      // Routed smart-account calls may be submitted by a relayer, so the
+      // transaction sender is not always the official wallet. The contract's
+      // RecordAdded event still proves which smart account called it.
+      const officialMatches =
         args.official.toLowerCase() === official_address.toLowerCase() &&
-        args.official.toLowerCase() === transaction.from.toLowerCase() &&
+        (isRoutedCall ||
+          args.official.toLowerCase() === transaction.from.toLowerCase());
+      if (
+        officialMatches &&
         args.barangay === canonicalBarangay &&
         args.amount === BigInt(amount) &&
         args.recordType === EVENT_RECORD_TYPES[type]
