@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import FileUploadField from "@/components/ui/FileUploadField";
 import Modal from "@/components/ui/Modal";
+import { RECEIPT_MAX_FILES, validateReceiptFile } from "@/lib/receipts";
 import {
   AUDIT_FINDINGS_MAX_LENGTH,
   AUDIT_STATUS_LABELS,
@@ -502,42 +504,18 @@ export default function AuditReviewModal({
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="audit-review-files"
-              className="block text-[10px] font-bold uppercase tracking-widest text-secondary-foreground"
-            >
-              Supporting documents (optional)
-            </label>
-            <input
-              id="audit-review-files"
-              type="file"
-              multiple
-              accept=".pdf,image/jpeg,image/png,image/webp"
-              onChange={(event) =>
-                setSelectedFiles(Array.from(event.target.files ?? []))
-              }
-              className="mt-2 block w-full rounded-xl border border-border bg-white p-2 text-xs text-primary-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-primary-foreground"
-            />
-            <p className="mt-1 text-[10px] text-secondary-foreground">
-              Up to 5 PDF, JPEG, PNG, or WebP files. Optional; saved with this
-              review record and separate from voucher receipts. SK-Ledge records
-              what you enter and attach. It does not conduct the review, issue
-              official COA findings, or release funds.
-            </p>
-            {selectedFiles.length > 0 ? (
-              <ul className="mt-2 space-y-1">
-                {selectedFiles.map((file) => (
-                  <li
-                    key={`${file.name}-${file.size}`}
-                    className="truncate text-[11px] font-semibold text-primary-foreground"
-                  >
-                    {file.name}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
+          <FileUploadField
+            id="audit-review-files"
+            label="Supporting documents (optional)"
+            files={selectedFiles}
+            onFilesChange={setSelectedFiles}
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            multiple
+            maxFiles={RECEIPT_MAX_FILES}
+            validateFile={validateReceiptFile}
+            emptyText="No supporting documents selected"
+            hint="Up to 5 PDF, JPEG, PNG, or WebP files. Optional; saved with this review record and separate from voucher receipts. SK-Ledge records what you enter and attach. It does not conduct the review, issue official COA findings, or release funds."
+          />
 
           {latestAudit ? (
             <p className="rounded-xl border border-border bg-secondary/30 p-3 text-[11px] text-secondary-foreground">

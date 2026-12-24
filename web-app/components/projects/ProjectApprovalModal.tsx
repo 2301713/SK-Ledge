@@ -7,12 +7,13 @@ import {
   FileText,
   Gavel,
   Loader2,
-  UploadCloud,
   X,
   XCircle,
 } from "lucide-react";
+import FileUploadField from "@/components/ui/FileUploadField";
 import Modal from "@/components/ui/Modal";
 import Select from "@/components/ui/Select";
+import { validateReceiptFile } from "@/lib/receipts";
 import {
   canRecordProjectDecision,
   isProjectApproved,
@@ -719,47 +720,34 @@ export default function ProjectApprovalModal({
               </label>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                    Meeting minutes file
-                  </span>
-                  <span className="flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 px-3 py-2.5 text-xs font-semibold text-secondary-foreground transition hover:border-primary focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
-                    <UploadCloud size={15} className="shrink-0 text-primary" />
-                    <span className="min-w-0 truncate" title={minutesFile?.name}>
-                      {minutesFile ? minutesFile.name : "Choose a PDF or image"}
-                    </span>
-                    <input
-                      type="file"
-                      accept="application/pdf,image/jpeg,image/png,image/webp"
-                      className="sr-only"
-                      onChange={(event) =>
-                        setMinutesFile(event.target.files?.[0] ?? null)
-                      }
-                    />
-                  </span>
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                    Resolution file
-                  </span>
-                  <span className="flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 px-3 py-2.5 text-xs font-semibold text-secondary-foreground transition hover:border-primary focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
-                    <UploadCloud size={15} className="shrink-0 text-primary" />
-                    <span className="min-w-0 truncate" title={resolutionFile?.name}>
-                      {resolutionFile
-                        ? resolutionFile.name
-                        : "Choose a PDF or image"}
-                    </span>
-                    <input
-                      type="file"
-                      accept="application/pdf,image/jpeg,image/png,image/webp"
-                      className="sr-only"
-                      onChange={(event) =>
-                        setResolutionFile(event.target.files?.[0] ?? null)
-                      }
-                    />
-                  </span>
-                </label>
+                <FileUploadField
+                  id="project-minutes-file"
+                  label="Meeting minutes file"
+                  files={minutesFile ? [minutesFile] : []}
+                  onFilesChange={(files) =>
+                    setMinutesFile(files[0] ?? null)
+                  }
+                  accept="application/pdf,image/jpeg,image/png,image/webp"
+                  validateFile={validateReceiptFile}
+                  compact
+                  emptyText="Choose a PDF or image"
+                  actionLabel="Choose file"
+                  hint="PDF, JPEG, PNG, or WebP. Max 10 MB."
+                />
+                <FileUploadField
+                  id="project-resolution-file"
+                  label="Resolution file"
+                  files={resolutionFile ? [resolutionFile] : []}
+                  onFilesChange={(files) =>
+                    setResolutionFile(files[0] ?? null)
+                  }
+                  accept="application/pdf,image/jpeg,image/png,image/webp"
+                  validateFile={validateReceiptFile}
+                  compact
+                  emptyText="Choose a PDF or image"
+                  actionLabel="Choose file"
+                  hint="PDF, JPEG, PNG, or WebP. Max 10 MB."
+                />
               </div>
 
               <p className="text-[11px] leading-relaxed text-secondary-foreground">

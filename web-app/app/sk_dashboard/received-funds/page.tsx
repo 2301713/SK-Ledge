@@ -13,6 +13,7 @@ import { canonicalizeBarangay } from "@/lib/batangasBarangays";
 import { formatCentavosAsPeso } from "@/lib/money";
 import { validateReceiptFile } from "@/lib/receipts";
 import Select from "@/components/ui/Select";
+import FileUploadField from "@/components/ui/FileUploadField";
 import AmountPreview from "@/components/AmountPreview";
 import {
   AlertTriangle,
@@ -22,8 +23,6 @@ import {
   Loader2,
   PhilippinePeso,
   Save,
-  Upload,
-  X,
 } from "lucide-react";
 
 interface ReceivedFundDocument {
@@ -110,7 +109,6 @@ export default function ReceivedFundsPage() {
   const [projectId, setProjectId] = useState("");
   const [ppaId, setPpaId] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [fileInputKey, setFileInputKey] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -259,7 +257,6 @@ export default function ReceivedFundsPage() {
     if (error) {
       setFile(null);
       setFormError(error);
-      setFileInputKey((key) => key + 1);
       return;
     }
 
@@ -273,7 +270,6 @@ export default function ReceivedFundsPage() {
     setProjectId("");
     setPpaId("");
     setFile(null);
-    setFileInputKey((key) => key + 1);
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -497,56 +493,19 @@ export default function ReceivedFundsPage() {
                 </Select>
               </div>
 
-              <div className="space-y-2 md:col-span-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                  Official Receipt or Supporting Document
-                </label>
-                <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border bg-secondary/30 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="shrink-0 rounded-lg bg-white p-2 text-secondary-foreground shadow-sm">
-                      {file ? (
-                        <FileText className="h-5 w-5" />
-                      ) : (
-                        <Upload className="h-5 w-5" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="break-all text-sm font-bold text-primary-foreground">
-                        {file ? file.name : "No supporting document selected"}
-                      </p>
-                      <p className="text-xs text-secondary-foreground">
-                        PDF, JPEG, PNG, or WebP up to 10 MB. Stored privately.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {file && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFile(null);
-                          setFileInputKey((key) => key + 1);
-                        }}
-                        className="rounded-lg border border-border bg-white p-2 text-secondary-foreground transition hover:text-danger"
-                        aria-label="Remove selected file"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
-                    <label className="cursor-pointer rounded-xl border border-primary px-4 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-white">
-                      Choose file
-                      <input
-                        key={fileInputKey}
-                        type="file"
-                        accept="application/pdf,image/jpeg,image/png,image/webp"
-                        className="hidden"
-                        onChange={(event) =>
-                          handleFileChange(event.target.files?.[0] ?? null)
-                        }
-                      />
-                    </label>
-                  </div>
-                </div>
+              <div className="md:col-span-2">
+                <FileUploadField
+                  id="received-funds-file"
+                  label="Official Receipt or Supporting Document"
+                  files={file ? [file] : []}
+                  onFilesChange={(files) =>
+                    handleFileChange(files[0] ?? null)
+                  }
+                  accept="application/pdf,image/jpeg,image/png,image/webp"
+                  validateFile={validateReceiptFile}
+                  emptyText="No supporting document selected"
+                  hint="PDF, JPEG, PNG, or WebP up to 10 MB. Stored privately."
+                />
               </div>
             </div>
 

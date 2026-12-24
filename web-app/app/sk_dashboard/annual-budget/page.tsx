@@ -7,6 +7,7 @@ import SideBar from "@/components/dashboard/SideBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
 import Select from "@/components/ui/Select";
+import FileUploadField from "@/components/ui/FileUploadField";
 import AmountPreview from "@/components/AmountPreview";
 import { supabase } from "@/lib/supabase";
 import { UserAccount } from "@/lib/useAuthStore";
@@ -22,7 +23,6 @@ import {
   Plus,
   Save,
   Trash2,
-  Upload,
 } from "lucide-react";
 
 interface AnnualBudgetDocument {
@@ -137,7 +137,6 @@ export default function AnnualBudgetPage() {
     { key: 0, ppaId: "", projectId: "", amount: "" },
   ]);
   const [files, setFiles] = useState<File[]>([]);
-  const [fileInputKey, setFileInputKey] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -280,7 +279,6 @@ export default function AnnualBudgetPage() {
     setLineItems([{ key: nextLineKey, ppaId: "", projectId: "", amount: "" }]);
     setNextLineKey((key) => key + 1);
     setFiles([]);
-    setFileInputKey((key) => key + 1);
   };
 
   const updateLineItem = (key: number, patch: Partial<LineItemDraft>) => {
@@ -311,7 +309,6 @@ export default function AnnualBudgetPage() {
     }
     if (selected.length > RECEIPT_MAX_FILES) {
       setFiles([]);
-      setFileInputKey((key) => key + 1);
       setFormError(
         `You can attach up to ${RECEIPT_MAX_FILES} supporting documents.`,
       );
@@ -321,7 +318,6 @@ export default function AnnualBudgetPage() {
       const error = validateReceiptFile(file);
       if (error) {
         setFiles([]);
-        setFileInputKey((key) => key + 1);
         setFormError(error);
         return;
       }
@@ -673,55 +669,18 @@ export default function AnnualBudgetPage() {
                 </p>
               </div>
 
-              <div className="space-y-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
-                  Annual Budget and Approval Documents
-                </label>
-                <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border bg-secondary/30 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="rounded-lg bg-white p-2 text-secondary-foreground shadow-sm">
-                      {files.length > 0 ? (
-                        <FileText className="h-5 w-5" />
-                      ) : (
-                        <Upload className="h-5 w-5" />
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-primary-foreground">
-                        {files.length > 0
-                          ? `${files.length} file${files.length === 1 ? "" : "s"} selected`
-                          : "No supporting documents selected"}
-                      </p>
-                      <p className="text-xs text-secondary-foreground">
-                        Up to 5 PDF, JPEG, PNG, or WebP files, 10 MB each. Stored
-                        privately.
-                      </p>
-                    </div>
-                  </div>
-                  <label className="cursor-pointer rounded-xl border border-primary px-4 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-white">
-                    Choose files
-                    <input
-                      key={fileInputKey}
-                      type="file"
-                      multiple
-                      accept="application/pdf,image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      onChange={(event) =>
-                        handleFilesChange(Array.from(event.target.files ?? []))
-                      }
-                    />
-                  </label>
-                </div>
-                {files.length > 0 && (
-                  <ul className="space-y-1 text-xs text-secondary-foreground">
-                    {files.map((file) => (
-                      <li key={`${file.name}-${file.size}`} className="break-all">
-                        {file.name}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <FileUploadField
+                id="annual-budget-files"
+                label="Annual Budget and Approval Documents"
+                files={files}
+                onFilesChange={handleFilesChange}
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                multiple
+                maxFiles={RECEIPT_MAX_FILES}
+                validateFile={validateReceiptFile}
+                emptyText="No supporting documents selected"
+                hint="Up to 5 PDF, JPEG, PNG, or WebP files, 10 MB each. Stored privately."
+              />
 
               {formError && (
                 <div

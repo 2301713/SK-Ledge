@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Loader2, Paperclip, X } from "lucide-react";
+import FileUploadField from "@/components/ui/FileUploadField";
 import Modal from "@/components/ui/Modal";
+import {
+  RECEIPT_MAX_FILES,
+  validateReceiptFile,
+} from "@/lib/receipts";
 
 export type BudgetEvidenceParentType = "abyip" | "allocation";
 
@@ -305,29 +310,18 @@ export default function BudgetEvidenceModal({
                 />
               </div>
 
-              <div className="space-y-1">
-                <label
-                  htmlFor="budget-evidence-files"
-                  className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
-                >
-                  Supporting Documents
-                </label>
-                <input
-                  id="budget-evidence-files"
-                  type="file"
-                  multiple
-                  accept="image/*,.pdf"
-                  onChange={(event) =>
-                    setFiles(Array.from(event.target.files ?? []))
-                  }
-                  className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs"
-                />
-                <span className="mt-1 block text-[11px] text-secondary-foreground">
-                  JPG, PNG, WebP, or PDF. Up to 10 MB each and 5 files per
-                  upload. Files stay private and are available through
-                  authorized access only.
-                </span>
-              </div>
+              <FileUploadField
+                id="budget-evidence-files"
+                label="Supporting Documents"
+                files={files}
+                onFilesChange={setFiles}
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                multiple
+                maxFiles={RECEIPT_MAX_FILES}
+                validateFile={validateReceiptFile}
+                emptyText="No supporting documents selected"
+                hint="JPG, PNG, WebP, or PDF. Up to 10 MB each and 5 files per upload. Files stay private and are available through authorized access only."
+              />
 
               {(error || success) && (
                 <p

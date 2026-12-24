@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { FileText, Loader2, Plus, X } from "lucide-react";
+import FileUploadField from "@/components/ui/FileUploadField";
 import Modal from "@/components/ui/Modal";
 import Select from "@/components/ui/Select";
 import {
@@ -10,7 +11,7 @@ import {
   SUPPLIER_DOCUMENT_LABELS,
   type ProcurementDocumentType,
 } from "@/lib/procurementMethods";
-import { RECEIPT_MAX_FILES } from "@/lib/receipts";
+import { RECEIPT_MAX_FILES, validateReceiptFile } from "@/lib/receipts";
 
 interface ProcurementProject {
   id: number;
@@ -681,40 +682,21 @@ export default function ProcurementMethodModal({
                           const field = requiredDocumentField[type];
                           const selectedFile = requiredFileByType[type];
                           return (
-                            <div key={type} className="space-y-1">
-                              <label
-                                htmlFor={field.id}
-                                className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
-                              >
-                                {SUPPLIER_DOCUMENT_LABELS[type]} (required)
-                              </label>
-                              <input
-                                key={`${fileInputKey}-${type}`}
-                                id={field.id}
-                                type="file"
-                                accept="image/*,.pdf"
-                                aria-describedby={field.statusId}
-                                onChange={(event) =>
-                                  setRequiredFile(
-                                    type,
-                                    event.target.files?.[0] ?? null,
-                                  )
-                                }
-                                className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs"
-                              />
-                              <p
-                                id={field.statusId}
-                                className={`break-all text-[11px] font-semibold ${
-                                  selectedFile
-                                    ? "text-primary"
-                                    : "text-secondary-foreground"
-                                }`}
-                              >
-                                {selectedFile
-                                  ? `Selected: ${selectedFile.name}`
-                                  : "Not selected"}
-                              </p>
-                            </div>
+                            <FileUploadField
+                              key={`${fileInputKey}-${type}`}
+                              id={field.id}
+                              label={`${SUPPLIER_DOCUMENT_LABELS[type]} (required)`}
+                              files={selectedFile ? [selectedFile] : []}
+                              onFilesChange={(files) =>
+                                setRequiredFile(type, files[0] ?? null)
+                              }
+                              accept="application/pdf,image/jpeg,image/png,image/webp"
+                              validateFile={validateReceiptFile}
+                              compact
+                              emptyText="Not selected"
+                              actionLabel="Choose file"
+                              hint={null}
+                            />
                           );
                         })}
 
@@ -765,33 +747,27 @@ export default function ProcurementMethodModal({
                       </Select>
                     </label>
 
-                    <div className="space-y-1">
-                      <label
-                        htmlFor="procurement-supporting-files"
-                        className="block text-[10px] font-bold uppercase tracking-wider text-secondary-foreground"
-                      >
-                        {isDirectAcquisition
+                    <FileUploadField
+                      key={fileInputKey}
+                      id="procurement-supporting-files"
+                      label={
+                        isDirectAcquisition
                           ? "Additional Supporting Documents (optional)"
-                          : "Supporting Documents (optional)"}
-                      </label>
-                      <input
-                        key={fileInputKey}
-                        id="procurement-supporting-files"
-                        type="file"
-                        multiple
-                        accept="image/*,.pdf"
-                        onChange={(event) =>
-                          setFiles(Array.from(event.target.files ?? []))
-                        }
-                        className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs"
-                      />
-                      <span className="mt-1 block text-[11px] text-secondary-foreground">
-                        JPG, PNG, WebP, or PDF. Up to 10 MB each. Up to 5 files
-                        in total per record. Files stay private, attach to this
-                        record only, and are available through authorized access
-                        only.
-                      </span>
-                    </div>
+                          : "Supporting Documents (optional)"
+                      }
+                      files={files}
+                      onFilesChange={setFiles}
+                      accept="application/pdf,image/jpeg,image/png,image/webp"
+                      multiple
+                      maxFiles={
+                        isDirectAcquisition
+                          ? Math.max(RECEIPT_MAX_FILES - 3, 0)
+                          : RECEIPT_MAX_FILES
+                      }
+                      validateFile={validateReceiptFile}
+                      emptyText="No supporting documents selected"
+                      hint="JPG, PNG, WebP, or PDF. Up to 10 MB each. Up to 5 files in total per record. Files stay private, attach to this record only, and are available through authorized access only."
+                    />
 
                     {error && (
                       <p

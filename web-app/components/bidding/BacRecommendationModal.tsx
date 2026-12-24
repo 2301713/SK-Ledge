@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { FileText, Loader2, ShieldCheck, Upload, X } from "lucide-react";
+import {
+  AlertTriangle,
+  FileText,
+  Loader2,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import FileUploadField from "@/components/ui/FileUploadField";
 import Modal from "@/components/ui/Modal";
 import {
   BAC_AUTHOR_NAME_MAX,
@@ -9,6 +16,7 @@ import {
   BAC_RECOMMENDATION_DISCLAIMER,
   BAC_REMARKS_MAX,
 } from "@/lib/bidBacRecommendation";
+import { validateReceiptFile } from "@/lib/receipts";
 
 export interface BacRecommendationFormInput {
   bacAuthorName: string;
@@ -38,7 +46,6 @@ export default function BacRecommendationModal({
   const [bacAuthorRole, setBacAuthorRole] = useState("");
   const [recommendationRemarks, setRecommendationRemarks] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [fileInputKey, setFileInputKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -49,7 +56,6 @@ export default function BacRecommendationModal({
     setBacAuthorRole("");
     setRecommendationRemarks("");
     setFile(null);
-    setFileInputKey((key) => key + 1);
     setError(null);
     setIsSubmitting(false);
   }, [bidId, open]);
@@ -110,51 +116,61 @@ export default function BacRecommendationModal({
         <>
           <div className="h-1 w-full bg-primary" />
 
-          <div className="flex items-start justify-between gap-4 px-5 pt-5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <FileText className="h-5 w-5" />
+          <div className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-6">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <FileText className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h3
+                  id="bac-recommendation-title"
+                  className="text-lg font-black tracking-tight text-primary-foreground sm:text-xl"
+                >
+                  Record BAC recommendation
+                </h3>
+                <p className="mt-1 text-xs text-secondary-foreground">
+                  Enter the BAC attribution and attach the signed file.
+                </p>
+              </div>
             </div>
             <button
               type="button"
               onClick={modalClose}
               disabled={isSubmitting}
               aria-label="Close BAC recommendation form"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-white text-secondary-foreground transition hover:bg-secondary disabled:opacity-50"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-white text-secondary-foreground transition hover:bg-secondary disabled:opacity-50"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
           <form onSubmit={handleSubmit}>
-            <div className="px-5 py-4">
-              <h3
-                id="bac-recommendation-title"
-                className="text-xl font-black tracking-tight text-primary-foreground"
-              >
-                Record BAC recommendation
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-secondary-foreground">
+            <div className="space-y-4 px-5 py-4 sm:px-6">
+              <div className="rounded-2xl border border-border bg-secondary/30 p-4">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-secondary-foreground">
+                  Selected bid
+                </p>
+                <p className="mt-1 break-words font-bold text-primary-foreground">
+                  {vendorName}
+                </p>
+                <p className="mt-0.5 text-xs text-secondary-foreground">
+                  {amountLabel}
+                </p>
+              </div>
+
+              <p className="text-sm leading-relaxed text-secondary-foreground">
                 Record the recommendation the BAC already made outside
                 SK-Ledge for this bid. You are entering the BAC&apos;s
                 recommendation as the SK Chairperson; you are not making the
                 recommendation.
               </p>
 
-              <div className="mt-4 flex items-start gap-2 rounded-2xl border border-information/25 bg-information/5 p-3 text-xs leading-relaxed text-secondary-foreground">
+              <div className="flex items-start gap-2 rounded-2xl border border-information/25 bg-information/5 p-3 text-xs leading-relaxed text-secondary-foreground">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-information" />
                 <p>{BAC_RECOMMENDATION_DISCLAIMER}</p>
               </div>
 
-              <div className="mt-4 rounded-2xl border border-border bg-secondary/30 p-4">
-                <p className="break-words font-bold text-primary-foreground">
-                  {vendorName}
-                </p>
-                <p className="mt-1 text-xs text-secondary-foreground">
-                  {amountLabel}
-                </p>
-              </div>
-
-              <div className="mt-4 space-y-4">
+              <div className="space-y-4">
                 <div>
                   <label
                     htmlFor="bac-author-name"
@@ -198,9 +214,12 @@ export default function BacRecommendationModal({
                 <div>
                   <label
                     htmlFor="bac-recommendation-remarks"
-                    className="block text-xs font-bold uppercase tracking-wider text-secondary-foreground"
+                    className="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-secondary-foreground"
                   >
-                    Recommendation summary (optional)
+                    <span>Recommendation summary (optional)</span>
+                    <span className="font-medium normal-case tracking-normal">
+                      {recommendationRemarks.length}/{BAC_REMARKS_MAX}
+                    </span>
                   </label>
                   <textarea
                     id="bac-recommendation-remarks"
@@ -216,47 +235,47 @@ export default function BacRecommendationModal({
                   />
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="bac-recommendation-file"
-                    className="block text-xs font-bold uppercase tracking-wider text-secondary-foreground"
-                  >
-                    Signed BAC recommendation file
-                  </label>
-                  <input
-                    key={fileInputKey}
-                    id="bac-recommendation-file"
-                    type="file"
-                    required
-                    accept="application/pdf,image/jpeg,image/png,image/webp"
-                    onChange={(event) =>
-                      setFile(event.target.files?.[0] ?? null)
-                    }
-                    disabled={isSubmitting}
-                    className="mt-1.5 block w-full rounded-xl border border-border bg-white px-3 py-2 text-sm text-primary-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-primary-foreground disabled:opacity-60"
-                  />
-                  <p className="mt-1.5 flex items-center gap-1.5 text-xs text-secondary-foreground">
-                    <Upload className="h-3.5 w-3.5" />
-                    PDF, JPEG, PNG, or WebP. Maximum 10 MB.
-                  </p>
-                </div>
+                <FileUploadField
+                  id="bac-recommendation-file"
+                  label="Signed BAC recommendation file"
+                  files={file ? [file] : []}
+                  onFilesChange={(files) => {
+                    setError(null);
+                    setFile(files[0] ?? null);
+                  }}
+                  accept="application/pdf,image/jpeg,image/png,image/webp"
+                  required
+                  disabled={isSubmitting}
+                  validateFile={validateReceiptFile}
+                  emptyText="No signed BAC recommendation selected"
+                  hint="Upload the signed recommendation the BAC issued outside SK-Ledge. PDF, JPEG, PNG, or WebP. Maximum 10 MB."
+                />
               </div>
 
               {error && (
                 <div
                   role="alert"
-                  className="mt-4 rounded-xl border border-danger/30 bg-danger/10 px-3 py-2.5 text-xs font-medium text-danger"
+                  className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-3 py-2.5 text-xs font-medium text-danger"
                 >
-                  {error}
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span className="break-words">{error}</span>
                 </div>
               )}
             </div>
 
-            <div className="space-y-2 border-t border-border px-5 py-4">
+            <div className="flex flex-col-reverse gap-2 border-t border-border px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+              <button
+                type="button"
+                onClick={modalClose}
+                disabled={isSubmitting}
+                className="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 sm:w-auto"
+              >
+                Cancel
+              </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 {isSubmitting ? (
                   <>
@@ -269,14 +288,6 @@ export default function BacRecommendationModal({
                     Save BAC recommendation
                   </>
                 )}
-              </button>
-              <button
-                type="button"
-                onClick={modalClose}
-                disabled={isSubmitting}
-                className="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
-              >
-                Cancel
               </button>
             </div>
           </form>

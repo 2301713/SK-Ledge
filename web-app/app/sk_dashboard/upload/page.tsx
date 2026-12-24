@@ -1,19 +1,13 @@
 "use client";
 
 import LogoLoader from "@/components/LogoLoader";
-import {
-  useState,
-  useEffect,
-  useCallback,
-  useRef,
-  DragEvent,
-  ChangeEvent,
-} from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import SideBar from "@/components/dashboard/SideBar";
 import PageHeader from "@/components/dashboard/ui/PageHeader";
 import { Card, CardHeader } from "@/components/dashboard/ui/Card";
 import TablePager from "@/components/dashboard/ui/TablePager";
+import FileUploadField from "@/components/ui/FileUploadField";
 import { supabase } from "@/lib/supabase";
 import { UserAccount } from "@/lib/useAuthStore";
 import { useToast } from "@/lib/useToast";
@@ -22,11 +16,9 @@ import {
   validateReceiptFile,
 } from "@/lib/receipts";
 import {
-  UploadCloud,
   FileText,
   X,
   ShieldCheck,
-  Plus,
   ArrowRight,
   FileCheck2,
 } from "lucide-react";
@@ -72,7 +64,7 @@ export default function SKUploadPage() {
   const [reports, setReports] = useState<FileWithPreview[]>([]);
 
   // UI INTERACTION STATE
-  const [activeDropzone, setActiveDropzone] = useState<string | null>(null);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // FILED DOCUMENTS
@@ -234,26 +226,6 @@ export default function SKUploadPage() {
     } else {
       setReports((prev) => [...prev, ...mapped]);
     }
-  };
-
-  const handleDrop = (e: DragEvent, type: "receipts" | "reports") => {
-    e.preventDefault();
-    setActiveDropzone(null);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      processFiles(Array.from(e.dataTransfer.files), type);
-    }
-  };
-
-  const handleFileChange = (
-    e: ChangeEvent<HTMLInputElement>,
-    type: "receipts" | "reports",
-  ) => {
-    if (e.target.files && e.target.files.length > 0) {
-      processFiles(Array.from(e.target.files), type);
-    }
-
-    // Allow re-selecting the same file after a removal or failed upload.
-    e.target.value = "";
   };
 
   const removeFile = (id: string, type: "receipts" | "reports") => {
@@ -447,45 +419,20 @@ export default function SKUploadPage() {
               }
             />
 
-            <label
-              onDragOver={(e) => {
-                e.preventDefault();
-                setActiveDropzone("receipts");
-              }}
-              onDragLeave={() => setActiveDropzone(null)}
-              onDrop={(e) => handleDrop(e, "receipts")}
-              className={`flex h-44 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed transition-all ${
-                activeDropzone === "receipts"
-                  ? "border-primary bg-primary/5 scale-[0.99]"
-                  : "border-border bg-secondary/40 hover:bg-secondary"
-              }`}
-            >
-              <div className="mb-4 rounded-xl bg-white p-3 shadow-sm">
-                <UploadCloud
-                  className={`h-6 w-6 ${
-                    activeDropzone === "receipts"
-                      ? "text-primary"
-                      : "text-secondary-foreground"
-                  }`}
-                />
-              </div>
-              <p className="text-sm font-bold text-primary-foreground">
-                Drop receipts here
-              </p>
-              <p className="mt-1 text-xs text-secondary-foreground">
-                or{" "}
-                <span className="text-primary underline">
-                  browse files
-                </span>
-              </p>
-              <input
-                type="file"
-                multiple
-                hidden
-                accept={ACCEPTED_FILE_TYPES}
-                onChange={(e) => handleFileChange(e, "receipts")}
-              />
-            </label>
+            <FileUploadField
+              id="upload-receipts"
+              label="Official Receipts"
+              hideLabel
+              files={receipts.map((item) => item.file)}
+              onFilesChange={(files) => processFiles(files, "receipts")}
+              accept={ACCEPTED_FILE_TYPES}
+              multiple
+              validateFile={validateReceiptFile}
+              emptyText="Drop receipts here"
+              actionLabel="browse files"
+              hint="or browse files. JPG, PNG, WebP, or PDF up to 10 MB each."
+              showFileList={false}
+            />
 
             {receipts.length > 0 && renderFileQueue(receipts, "receipts")}
           </Card>
@@ -503,45 +450,20 @@ export default function SKUploadPage() {
               }
             />
 
-            <label
-              onDragOver={(e) => {
-                e.preventDefault();
-                setActiveDropzone("reports");
-              }}
-              onDragLeave={() => setActiveDropzone(null)}
-              onDrop={(e) => handleDrop(e, "reports")}
-              className={`flex h-44 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed transition-all ${
-                activeDropzone === "reports"
-                  ? "border-primary bg-primary/5 scale-[0.99]"
-                  : "border-border bg-secondary/40 hover:bg-secondary"
-              }`}
-            >
-              <div className="mb-4 rounded-xl bg-white p-3 shadow-sm">
-                <Plus
-                  className={`h-6 w-6 ${
-                    activeDropzone === "reports"
-                      ? "text-primary"
-                      : "text-secondary-foreground"
-                  }`}
-                />
-              </div>
-              <p className="text-sm font-bold text-primary-foreground">
-                Add liquidation reports
-              </p>
-              <p className="mt-1 text-xs text-secondary-foreground">
-                or{" "}
-                <span className="text-primary underline">
-                  browse documents
-                </span>
-              </p>
-              <input
-                type="file"
-                multiple
-                hidden
-                accept={ACCEPTED_FILE_TYPES}
-                onChange={(e) => handleFileChange(e, "reports")}
-              />
-            </label>
+            <FileUploadField
+              id="upload-reports"
+              label="Liquidation Reports"
+              hideLabel
+              files={reports.map((item) => item.file)}
+              onFilesChange={(files) => processFiles(files, "reports")}
+              accept={ACCEPTED_FILE_TYPES}
+              multiple
+              validateFile={validateReceiptFile}
+              emptyText="Add liquidation reports"
+              actionLabel="browse documents"
+              hint="or browse documents. PDF or image up to 10 MB each."
+              showFileList={false}
+            />
 
             {reports.length > 0 && renderFileQueue(reports, "reports")}
           </Card>

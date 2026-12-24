@@ -26,6 +26,7 @@ import {
 } from "@/lib/categories";
 import { sumBarangayCentavos } from "@/lib/spending";
 import Select from "@/components/ui/Select";
+import FileUploadField from "@/components/ui/FileUploadField";
 import AmountPreview from "@/components/AmountPreview";
 import { parsePesoInput } from "@/lib/money";
 import {
@@ -34,7 +35,6 @@ import {
   validateReceiptFile,
 } from "@/lib/receipts";
 import {
-  Upload,
   Building,
   Tag,
   Calendar,
@@ -304,7 +304,6 @@ export default function ExpensesPage() {
     publicClientRef.current = publicClient;
     attachHashRef.current = attachHashAsync;
   }, [publicClient, attachHashAsync]);
-  const [dragActive, setDragActive] = useState(false);
   const submitRef = useRef<{
     barangay: string;
     amount: number;
@@ -460,7 +459,7 @@ export default function ExpensesPage() {
     }));
   };
 
-  const handleFileUpload = (files: FileList | null) => {
+  const handleFileUpload = (files: FileList | File[] | null) => {
     if (!files) return;
 
     const incoming = Array.from(files);
@@ -621,26 +620,6 @@ export default function ExpensesPage() {
     } catch (err) {
       console.error("Submission failed:", err);
       toast.error("Failed to submit expense. Please try again.");
-    }
-  };
-
-  const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFileUpload(e.dataTransfer.files);
     }
   };
 
@@ -1097,35 +1076,20 @@ export default function ExpensesPage() {
             <CardHeader eyebrow="Attachments" title="Digital Receipts" />
 
             {/* DRAG & DROP AREA */}
-            <div
-              className={`flex flex-col items-center justify-center rounded-2xl border border-dashed p-8 text-center transition-colors ${
-                dragActive
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:border-secondary-foreground/40"
-              }`}
-              onDragEnter={handleDrag}
-              onDragLeave={handleDrag}
-              onDragOver={handleDrag}
-              onDrop={handleDrop}
-            >
-              <Upload className="mx-auto mb-4 h-12 w-12 text-secondary-foreground/40" />
-              <p className="mb-2 text-sm font-bold text-primary-foreground">
-                Drop receipt files here, or{" "}
-                <label className="cursor-pointer text-primary underline hover:text-primary/80">
-                  browse
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/*,.pdf"
-                    onChange={(e) => handleFileUpload(e.target.files)}
-                    className="hidden"
-                  />
-                </label>
-              </p>
-              <p className="text-xs text-secondary-foreground">
-                Supports JPG, PNG, PDF • Max 10MB each
-              </p>
-            </div>
+            <FileUploadField
+              id="expense-receipts"
+              label="Digital Receipts"
+              hideLabel
+              files={receipts.map((item) => item.file)}
+              onFilesChange={handleFileUpload}
+              accept="image/*,.pdf"
+              multiple
+              validateFile={validateReceiptFile}
+              emptyText="Drop receipt files here"
+              actionLabel="browse"
+              hint="Supports JPG, PNG, PDF • Max 10MB each"
+              showFileList={false}
+            />
 
             {/* UPLOADED FILES */}
             {receipts.length > 0 && (
