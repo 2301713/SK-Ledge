@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   reportArchiveError: null as { code?: string } | null,
   annualBudget: null as Record<string, unknown> | null,
   annualBudgetError: null as { code?: string } | null,
+  bacRecommendation: null as Record<string, unknown> | null,
+  bacRecommendationError: null as { code?: string } | null,
   minutesLink: null as Record<string, unknown> | null,
   resolutionLink: null as Record<string, unknown> | null,
   linkError: null as { code?: string } | null,
@@ -104,6 +106,12 @@ vi.mock("@supabase/supabase-js", () => {
         return {
           data: mocks.annualBudget,
           error: mocks.annualBudgetError,
+        };
+      }
+      if (table === "bid_bac_recommendations") {
+        return {
+          data: mocks.bacRecommendation,
+          error: mocks.bacRecommendationError,
         };
       }
       if (table === "project_decisions") {
@@ -241,6 +249,8 @@ beforeEach(() => {
   mocks.reportArchiveError = null;
   mocks.annualBudget = null;
   mocks.annualBudgetError = null;
+  mocks.bacRecommendation = null;
+  mocks.bacRecommendationError = null;
   mocks.minutesLink = null;
   mocks.resolutionLink = null;
   mocks.linkError = null;
@@ -762,6 +772,106 @@ describe("GET /api/documents/[id] COA audit review document access", () => {
   });
 
   it("does not allow deleting a COA audit review document", async () => {
+    const { status } = await callDelete();
+
+    expect(status).toBe(403);
+    expect(mocks.removals).toHaveLength(0);
+  });
+});
+
+describe("GET /api/documents/[id] BAC recommendation document access", () => {
+  beforeEach(() => {
+    mocks.currentUser = { id: "chair-1" };
+    mocks.profile = {
+      role_type: "SK_Chairperson",
+      approval_status: "approved",
+      barangay: "Adia",
+    };
+    mocks.document = {
+      id: DOCUMENT_ID,
+      uploaded_by: "chair-1",
+      storage_path: "chair-1/bac-recommendations/bid-1/file.pdf",
+      document_kind: "bac_recommendation",
+      project_id: 7,
+    };
+    mocks.bacRecommendation = {
+      id: "recommendation-1",
+      bid_id: "bid-1",
+      project_id: 7,
+      barangay: "Adia, Agoncillo",
+    };
+  });
+
+  it("lets the approved same-barangay Chairperson open the signed recommendation", async () => {
+    const { status, location } = await callGet();
+
+    expect(status).toBe(307);
+    expect(location).toBe(mocks.signedUrl);
+    expect(mocks.signedUrlRequests).toEqual([
+      "chair-1/bac-recommendations/bid-1/file.pdf",
+    ]);
+  });
+
+  it.each([
+    ["SK_Treasurer", "approved", "Adia"],
+    ["COA", "approved", null],
+    ["Admin", "approved", null],
+    ["SK_Federation", "approved", null],
+  ])(
+    "allows approved oversight or same-barangay role %s",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+      expect(status).toBe(307);
+    },
+  );
+
+  it.each([
+    ["SK_Treasurer", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Chairperson", "approved", "Bagong Sikat, Agoncillo"],
+    ["SK_Chairperson", "pending", "Adia, Agoncillo"],
+    ["Vendor", "approved", "Adia, Agoncillo"],
+    ["BMO", "approved", "Adia, Agoncillo"],
+  ])(
+    "rejects other-barangay, unapproved, or unauthorized role %s (%s, %s)",
+    async (role, approval, barangay) => {
+      mocks.profile = {
+        role_type: role,
+        approval_status: approval,
+        barangay,
+      };
+
+      const { status } = await callGet();
+
+      expect(status).toBe(403);
+      expect(mocks.signedUrlRequests).toHaveLength(0);
+    },
+  );
+
+  it("rejects a BAC recommendation document without its exact record link", async () => {
+    mocks.bacRecommendation = null;
+
+    const { status } = await callGet();
+
+    expect(status).toBe(403);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("returns 500 when the BAC recommendation lookup fails", async () => {
+    mocks.bacRecommendationError = { code: "XX000" };
+
+    const { status } = await callGet();
+
+    expect(status).toBe(500);
+    expect(mocks.signedUrlRequests).toHaveLength(0);
+  });
+
+  it("does not allow deleting a BAC recommendation document", async () => {
     const { status } = await callDelete();
 
     expect(status).toBe(403);

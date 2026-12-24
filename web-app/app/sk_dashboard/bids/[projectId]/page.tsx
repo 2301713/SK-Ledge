@@ -14,6 +14,7 @@ import {
   ExternalLink,
   FileText,
   Gavel,
+  Info,
   Loader2,
   ShieldCheck,
   Trophy,
@@ -33,6 +34,9 @@ import { Card } from '@/components/dashboard/ui/Card';
 import StatCard from '@/components/dashboard/ui/StatCard';
 import StatusBadge from '@/components/dashboard/ui/StatusBadge';
 import ProposalPreviewModal from '@/components/bidding/ProposalPreviewModal';
+import BacRecommendationModal, {
+  type BacRecommendationFormInput,
+} from '@/components/bidding/BacRecommendationModal';
 
 interface BidRow {
   id: string;
@@ -61,10 +65,41 @@ interface Project {
   award_tx_hash?: string | null;
 }
 
+interface BacRecommendationDocument {
+  id: string;
+  file_name: string;
+  mime_type?: string | null;
+  size_bytes?: number | null;
+  created_at?: string | null;
+}
+
+interface BacRecommendationRow {
+  id: string;
+  bid_id: string;
+  bac_author_name: string;
+  bac_author_role: string;
+  recommendation_remarks?: string | null;
+  document_id: string;
+  recorded_by: string;
+  recorded_at: string;
+  document?: BacRecommendationDocument | null;
+}
+
 const formatCurrency = (amount: number) =>
   new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(
     amount,
   );
+
+const formatRecordedDate = (value?: string | null) => {
+  if (!value) return 'Unknown date';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
 
 const errorMessage = (error: unknown, fallback: string) => {
   if (typeof error === 'string' && error.trim()) return error;
@@ -93,6 +128,12 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
   const [selectedBidId, setSelectedBidId] = useState<string | null>(null);
   const [openingProposalId, setOpeningProposalId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [recommendations, setRecommendations] = useState<
+    Record<string, BacRecommendationRow>
+  >({});
+  const [recordModalBid, setRecordModalBid] = useState<Bid | null>(null);
+  const [recordModalOpen, setRecordModalOpen] = useState(false);
   const finalizedAwardTx = useRef<string | null>(null);
 
   // The ledger only accepts registered canonical barangay names.
@@ -171,6 +212,59 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
         vendor_name: bid.vendor_name?.trim() || 'Unknown Vendor',
       })),
     );
+
+    const { data: recommendationData, error: recommendationError } =
+      await supabase
+        .from('bid_bac_recommendations')
+        .select('*')
+        .eq('project_id', projectId);
+
+    if (recommendationError) {
+      console.error(
+        'Error loading BAC recommendations:',
+        recommendationError.message,
+      );
+      setRecommendations({});
+      return;
+    }
+
+    const recommendationRows = (recommendationData ?? []).map((row) => ({
+      ...(row as Omit<BacRecommendationRow, 'document'>),
+    }));
+    const documentIds = recommendationRows
+      .map((row) => row.document_id)
+      .filter((id): id is string => Boolean(id));
+    const documentsById = new Map<string, BacRecommendationDocument>();
+
+    if (documentIds.length > 0) {
+      const { data: documentData, error: documentError } = await supabase
+        .from('documents')
+        .select('id, file_name, mime_type, size_bytes, created_at')
+        .in('id', documentIds);
+
+      if (documentError) {
+        console.error(
+          'Error loading BAC recommendation documents:',
+          documentError.message,
+        );
+      } else {
+        for (const document of (documentData ?? []) as BacRecommendationDocument[]) {
+          documentsById.set(document.id, document);
+        }
+      }
+    }
+
+    setRecommendations(
+      Object.fromEntries(
+        recommendationRows.map((row) => [
+          row.bid_id,
+          {
+            ...row,
+            document: documentsById.get(row.document_id) ?? null,
+          },
+        ]),
+      ),
+    );
   }, [projectId]);
 
   useEffect(() => {
@@ -240,16 +334,55 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
     }
   }, [project, currentUser, projectBarangay, router]);
 
-  const handleStatusUpdate = async (bidId: string, newStatus: string) => {
-    if (newStatus === 'recommended') {
-      await supabase
-        .from('bids')
-        .update({ status: 'pending' })
-        .eq('project_id', projectId)
-        .eq('status', 'recommended');
+  const openRecordBacRecommendation = (bid: Bid) => {
+    setActionError(null);
+    setActionNotice(null);
+    setRecordModalBid(bid);
+    setRecordModalOpen(true);
+  };
+
+  const closeRecordBacRecommendation = () => {
+    setRecordModalOpen(false);
+    setRecordModalBid(null);
+  };
+
+  const handleRecordBacRecommendation = async (
+    input: BacRecommendationFormInput,
+  ) => {
+    if (!recordModalBid) {
+      throw new Error('Select a bid before recording a BAC recommendation.');
     }
 
-    await supabase.from('bids').update({ status: newStatus }).eq('id', bidId);
+    const targetBid = recordModalBid;
+    const formData = new FormData();
+    formData.append('bac_author_name', input.bacAuthorName);
+    formData.append('bac_author_role', input.bacAuthorRole);
+    formData.append('recommendation_remarks', input.recommendationRemarks);
+    formData.append('file', input.file);
+
+    const response = await fetch(
+      `/api/bids/${encodeURIComponent(targetBid.id)}/bac-recommendation`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+    );
+
+    const result = (await response.json().catch(() => ({}))) as {
+      error?: string;
+    };
+
+    if (!response.ok) {
+      throw new Error(
+        result.error || 'Failed to record the BAC recommendation.',
+      );
+    }
+
+    setActionError(null);
+    setRecordModalOpen(false);
+    setActionNotice(
+      `BAC recommendation recorded for ${targetBid.vendor_name}.`,
+    );
     await loadBids();
   };
 
@@ -468,6 +601,29 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
               </div>
             )}
 
+            {userRole === 'SK_Treasurer' && (
+              <div className="flex items-start gap-3 rounded-2xl border border-information/25 bg-information/5 px-4 py-3 text-secondary-foreground">
+                <Info className="mt-0.5 h-5 w-5 shrink-0 text-information" />
+                <p className="text-sm leading-relaxed">
+                  Bid evaluation is handled by the BAC outside SK-Ledge. You
+                  can view bids here, but you cannot recommend or decline them.
+                </p>
+              </div>
+            )}
+
+            {userRole === 'SK_Chairperson' && (
+              <div className="flex items-start gap-3 rounded-2xl border border-information/25 bg-information/5 px-4 py-3 text-secondary-foreground">
+                <Info className="mt-0.5 h-5 w-5 shrink-0 text-information" />
+                <p className="text-sm leading-relaxed">
+                  The BAC makes its recommendation outside SK-Ledge. Record the
+                  BAC&apos;s signed recommendation for a bid, then make your
+                  separate award decision. SK-Ledge stores the file and entered
+                  attribution; it does not verify the BAC&apos;s actions,
+                  signatures, or legal compliance.
+                </p>
+              </div>
+            )}
+
             {displayedError && (
               <div
                 role="alert"
@@ -475,6 +631,16 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
               >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span className="break-words">{displayedError}</span>
+              </div>
+            )}
+
+            {actionNotice && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-xl border border-success/30 bg-success/10 p-4 text-xs font-semibold text-success"
+              >
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                <span className="break-words">{actionNotice}</span>
               </div>
             )}
 
@@ -495,14 +661,14 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
                 trend="Most cost-efficient proposal"
               />
               <StatCard
-                label="Recommended"
+                label="BAC Recommended"
                 value={recommendedCount}
                 icon={Trophy}
                 accent="success"
                 trend={
                   recommendedCount > 0
                     ? 'Awaiting chairperson award'
-                    : 'No bids recommended yet'
+                    : 'No BAC recommendation recorded'
                 }
               />
             </div>
@@ -589,32 +755,101 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
                       </div>
                     </div>
 
+                    {recommendations[bid.id] && (
+                      <div className="mt-4 rounded-2xl border border-information/25 bg-information/5 p-4">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-information">
+                          External BAC recommendation on record
+                        </p>
+                        <p className="mt-2 break-words text-sm font-semibold text-primary-foreground">
+                          BAC attribution: {recommendations[bid.id].bac_author_name}
+                          {recommendations[bid.id].bac_author_role
+                            ? ` (${recommendations[bid.id].bac_author_role})`
+                            : ''}
+                        </p>
+                        <p className="mt-1 text-xs text-secondary-foreground">
+                          Entered/uploaded in SK-Ledge by the SK Chairperson
+                          account
+                          {recommendations[bid.id].recorded_by === currentUser?.id
+                            ? ` (${currentUser?.full_name})`
+                            : ''}{' '}
+                          on {formatRecordedDate(recommendations[bid.id].recorded_at)}.
+                        </p>
+                        {recommendations[bid.id].recommendation_remarks && (
+                          <p className="mt-2 break-words rounded-xl bg-white/70 px-3 py-2 text-sm text-secondary-foreground">
+                            {recommendations[bid.id].recommendation_remarks}
+                          </p>
+                        )}
+                        <div className="mt-3 flex flex-wrap items-center gap-3">
+                          <a
+                            href={`/api/documents/${encodeURIComponent(
+                              recommendations[bid.id].document_id,
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:underline"
+                          >
+                            <FileText className="h-4 w-4" />
+                            Open signed BAC recommendation
+                            {recommendations[bid.id].document?.file_name
+                              ? ` (${recommendations[bid.id].document?.file_name})`
+                              : ''}
+                          </a>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-secondary-foreground">
+                          SK-Ledge stores the entered attribution and uploaded
+                          file. It does not authenticate the BAC&apos;s actions,
+                          signatures, or legal compliance.
+                        </p>
+                      </div>
+                    )}
+
                     {/* ACTIONS */}
                     {project.status === 'Approved' &&
-                      userRole === 'SK_Treasurer' &&
+                      userRole === 'SK_Chairperson' &&
                       bid.status === 'pending' && (
-                        <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:gap-3">
+                        <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
                           <button
-                            onClick={() =>
-                              handleStatusUpdate(bid.id, 'recommended')
-                            }
-                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-pending px-4 py-2 text-xs font-bold tracking-wide text-white transition-all hover:bg-pending/90 active:scale-95 sm:w-auto"
+                            type="button"
+                            onClick={() => openRecordBacRecommendation(bid)}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold tracking-wide text-white transition-all hover:bg-primary/90 active:scale-95 sm:w-auto"
                           >
-                            <Trophy className="h-4 w-4" />
-                            Recommend
+                            <FileText className="h-4 w-4" />
+                            Record BAC Recommendation
                           </button>
-                          <button
-                            onClick={() => handleStatusUpdate(bid.id, 'lost')}
-                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-danger/30 px-4 py-2 text-xs font-bold tracking-wide text-danger transition-all hover:bg-danger/5 active:scale-95 sm:w-auto"
-                          >
-                            Decline
-                          </button>
+                          <p className="text-xs leading-relaxed text-secondary-foreground">
+                            Record the recommendation the BAC already made
+                            outside SK-Ledge. This action does not evaluate the
+                            bid.
+                          </p>
                         </div>
                       )}
 
                     {project.status === 'Approved' &&
                       userRole === 'SK_Chairperson' &&
-                      bid.status === 'recommended' && (
+                      bid.status === 'recommended' &&
+                      !recommendations[bid.id] && (
+                        <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+                          <button
+                            type="button"
+                            onClick={() => openRecordBacRecommendation(bid)}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold tracking-wide text-white transition-all hover:bg-primary/90 active:scale-95 sm:w-auto"
+                          >
+                            <FileText className="h-4 w-4" />
+                            Record BAC Recommendation
+                          </button>
+                          <p className="text-xs leading-relaxed text-secondary-foreground">
+                            This bid is already marked recommended, but a signed
+                            BAC recommendation is not recorded yet. Attach it
+                            before awarding. SK-Ledge stores the document but
+                            does not verify its legal sufficiency.
+                          </p>
+                        </div>
+                      )}
+
+                    {project.status === 'Approved' &&
+                      userRole === 'SK_Chairperson' &&
+                      bid.status === 'recommended' &&
+                      recommendations[bid.id] && (
                         <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
                           <button
                             onClick={() => initiateAward(bid)}
@@ -634,8 +869,10 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
                             )}
                           </button>
                           <p className="text-xs leading-relaxed text-secondary-foreground">
-                            This will record the award on the Base Sepolia ledger
-                            before finalizing.
+                            Your separate award decision will record the award on
+                            the Base Sepolia ledger before finalizing. A BAC
+                            recommendation is recorded on file; SK-Ledge does not
+                            verify its legal sufficiency.
                           </p>
                         </div>
                       )}
@@ -699,6 +936,17 @@ export default function BidsPage({ params }: { params: Promise<{ projectId: stri
           proposalUrl={proposalPreview.url}
           vendorName={proposalPreview.vendorName}
           onClose={() => setProposalPreview(null)}
+        />
+      )}
+
+      {recordModalBid && (
+        <BacRecommendationModal
+          open={recordModalOpen}
+          bidId={recordModalBid.id}
+          vendorName={recordModalBid.vendor_name}
+          amountLabel={formatCurrency(Number(recordModalBid.amount_php))}
+          onClose={closeRecordBacRecommendation}
+          onSubmit={handleRecordBacRecommendation}
         />
       )}
     </div>

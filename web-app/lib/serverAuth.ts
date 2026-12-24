@@ -466,6 +466,102 @@ export async function requireApprovedProcurementRecorder(): Promise<
 }
 
 /**
+ * Server-side guard for recording an external BAC recommendation. Only an
+ * approved SK Chairperson with a valid canonical barangay may record it.
+ */
+export async function requireApprovedBidRecommendationRecorder(): Promise<
+  { error: NextResponse } | ApprovedChairperson
+> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
+    console.error(
+      "Bid recommendation API is missing required Supabase configuration.",
+    );
+    return { error: errorResponse("Server configuration error.", 500) };
+  }
+
+  const cookieStore = await cookies();
+  const supabaseAuth = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll: () => cookieStore.getAll(),
+      setAll: (cookiesToSet) => {
+        cookiesToSet.forEach(({ name, value, options }) =>
+          cookieStore.set(name, value, options),
+        );
+      },
+    },
+  });
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabaseAuth.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      error: errorResponse(
+        "Unauthenticated. Valid session cookie required.",
+        401,
+      ),
+    };
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("id, role_type, approval_status, barangay, full_name, username")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    console.error("Failed to load bid recommendation API profile.", {
+      code: profileError.code,
+    });
+    return { error: errorResponse("Failed to verify your permissions.", 500) };
+  }
+
+  if (!profile || profile.approval_status !== "approved") {
+    return {
+      error: errorResponse(
+        "Forbidden. An approved profile is required to record a BAC recommendation.",
+        403,
+      ),
+    };
+  }
+
+  if (profile.role_type !== "SK_Chairperson") {
+    return {
+      error: errorResponse(
+        "Forbidden. Only an approved SK Chairperson may record a BAC recommendation.",
+        403,
+      ),
+    };
+  }
+
+  const barangay = canonicalizeBarangay(profile.barangay ?? "");
+  if (!barangay) {
+    return {
+      error: errorResponse(
+        "Your profile must have a valid canonical barangay before recording a BAC recommendation.",
+        403,
+      ),
+    };
+  }
+
+  return { user, profile: profile as ChairpersonProfile, admin, barangay };
+}
+
+/**
  * Server-side guard for procurement-method reads. Approved SK officials can
  * read their own barangay; approved oversight roles can read all barangays.
  */

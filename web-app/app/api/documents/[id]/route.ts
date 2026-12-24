@@ -7,6 +7,7 @@ import { COA_AUDIT_SUPPORT_KIND } from "@/lib/auditEvidence";
 import { isProjectDecisionDocumentKind } from "@/lib/projectDecision";
 import { GENERATED_REPORT_DOCUMENT_KIND } from "@/lib/reportArchive";
 import { ANNUAL_BUDGET_SUPPORT_KIND } from "@/lib/annualBudgets";
+import { BAC_RECOMMENDATION_DOCUMENT_KIND } from "@/lib/bidBacRecommendation";
 import { RECEIPT_BUCKET } from "@/lib/receipts";
 
 export const runtime = "nodejs";
@@ -117,6 +118,8 @@ export async function GET(
     const isAnnualBudgetDocument =
       Boolean(document.annual_budget_id) ||
       document.document_kind === ANNUAL_BUDGET_SUPPORT_KIND;
+    const isBacRecommendationDocument =
+      document.document_kind === BAC_RECOMMENDATION_DOCUMENT_KIND;
     const restricted =
       isProjectDecisionDocumentKind(document.document_kind) ||
       isReceivedFundDocument ||
@@ -125,7 +128,8 @@ export async function GET(
       isAllocationDocument ||
       isCoaAuditDocument ||
       isReportArchiveDocument ||
-      isAnnualBudgetDocument;
+      isAnnualBudgetDocument ||
+      isBacRecommendationDocument;
 
     if (restricted || document.uploaded_by !== user.id) {
       const { data: profile, error: profileError } = await admin
@@ -448,6 +452,66 @@ export async function GET(
           ) {
             return errorResponse(
               "Forbidden. You may not view Annual Budget documents from another barangay.",
+              403,
+            );
+          }
+        }
+      } else if (isBacRecommendationDocument) {
+        // Signed BAC recommendations follow the same viewers as procurement
+        // records: approved oversight roles in any barangay and approved SK
+        // officials in the recommendation barangay. Vendors are excluded.
+        const globalViewer = ["Admin", "COA", "SK_Federation"].includes(
+          profile.role_type,
+        );
+
+        if (
+          !globalViewer &&
+          !["SK_Chairperson", "SK_Treasurer"].includes(profile.role_type)
+        ) {
+          return errorResponse(
+            "Forbidden. You may not view this BAC recommendation document.",
+            403,
+          );
+        }
+
+        const { data: recommendation, error: recommendationError } = await admin
+          .from("bid_bac_recommendations")
+          .select("id, bid_id, project_id, barangay")
+          .eq("document_id", document.id)
+          .maybeSingle();
+
+        if (recommendationError) {
+          console.error("Failed to load BAC recommendation document owner.", {
+            code: recommendationError.code,
+          });
+          return errorResponse(
+            "Failed to verify document permissions.",
+            500,
+          );
+        }
+
+        if (!recommendation) {
+          return errorResponse(
+            "Forbidden. You may not view this BAC recommendation document.",
+            403,
+          );
+        }
+
+        if (!globalViewer) {
+          const recommendationBarangay = canonicalizeBarangay(
+            recommendation.barangay ?? "",
+          );
+          const officialBarangay = canonicalizeBarangay(
+            profile.barangay ?? "",
+          );
+
+          if (
+            !recommendationBarangay ||
+            !officialBarangay ||
+            recommendationBarangay !== officialBarangay
+          ) {
+            return errorResponse(
+              "Forbidden. You may not view BAC recommendation documents from another barangay.",
               403,
             );
           }

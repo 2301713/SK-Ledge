@@ -182,6 +182,30 @@ export async function POST(req: NextRequest) {
       return errorResponse("The winning bid does not belong to this project.", 400);
     }
 
+    // The project owner confirmed that the external BAC recommendation must be
+    // recorded before the Chairperson can finalize the award. This checks the
+    // saved record only; SK-Ledge does not verify the BAC or the document.
+    const { data: bacRecommendation, error: bacRecommendationError } =
+      await supabaseAdmin
+        .from("bid_bac_recommendations")
+        .select("id, document_id")
+        .eq("bid_id", winningBid.id)
+        .maybeSingle();
+
+    if (bacRecommendationError) {
+      console.error("Failed to load the BAC recommendation for award finalization.", {
+        code: bacRecommendationError.code,
+      });
+      return errorResponse("Failed to load the BAC recommendation.", 500);
+    }
+
+    if (!bacRecommendation) {
+      return errorResponse(
+        "A signed BAC recommendation must be recorded for the winning bid before the award can be finalized.",
+        409,
+      );
+    }
+
     // Award the project first: if anything fails afterwards, we never leave a
     // bid marked as won on a project that is not awarded (the public board
     // derives "Recently Awarded" from projects.status).

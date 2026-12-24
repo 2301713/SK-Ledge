@@ -117,6 +117,28 @@ beforeEach(() => {
       created_at: "2026-11-01T00:00:00.000Z",
     },
   ];
+  state.rows.bid_bac_recommendations = [
+    {
+      id: "recommendation-1",
+      bid_id: "bid-1",
+      project_id: "7",
+      barangay: "Adia, Agoncillo",
+      bac_author_name: "Synthetic BAC Author",
+      bac_author_role: "BAC Chairperson",
+      recommendation_remarks: "External BAC summary",
+      document_id: "document-1",
+      recorded_by: "user-1",
+      recorded_at: "2026-12-24T00:00:00.000Z",
+    },
+  ];
+  state.rows.documents = [
+    {
+      id: "document-1",
+      file_name: "bac-recommendation.pdf",
+      mime_type: "application/pdf",
+      size_bytes: 21,
+    },
+  ];
 
   mockRef.isAuthorizedOfficial = true;
   mockRef.isAuthorizedForBarangay = true;
@@ -125,6 +147,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("SK bid award page guards", () => {
@@ -184,5 +207,140 @@ describe("SK bid award page guards", () => {
       "not authorized for Adia, Agoncillo",
     );
     expect(mockRef.writeContract).not.toHaveBeenCalled();
+  });
+});
+
+describe("SK bid BAC recommendation page flow", () => {
+  it("does not show Recommend or Decline actions to the Treasurer", async () => {
+    mockRef.state.rows.profiles[0] = {
+      ...mockRef.state.rows.profiles[0],
+      role_type: "SK_Treasurer",
+    };
+    mockRef.state.rows.bids[0].status = "pending";
+    mockRef.state.rows.bid_bac_recommendations = [];
+    mockRef.state.rows.documents = [];
+
+    await renderPage();
+
+    expect(
+      await screen.findByText(/Bid evaluation is handled by the BAC outside/),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /recommend/i }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /decline/i })).toBeNull();
+    expect(mockRef.writeContract).not.toHaveBeenCalled();
+  });
+
+  it("lets the Chairperson open the recording form and submit BAC attribution with a file", async () => {
+    mockRef.state.rows.bids[0].status = "pending";
+    mockRef.state.rows.bid_bac_recommendations = [];
+    mockRef.state.rows.documents = [];
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { recommendation: {}, bid: {} } }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await renderPage();
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /record bac recommendation/i,
+      }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: /record bac recommendation/i }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByText(
+        /does not verify the BAC's actions, signatures, or legal compliance/i,
+      ).length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText(/BAC author name/i), {
+      target: { value: "Synthetic BAC Author" },
+    });
+    fireEvent.change(screen.getByLabelText(/BAC role or designation/i), {
+      target: { value: "BAC Chairperson" },
+    });
+    fireEvent.change(screen.getByLabelText(/Recommendation summary/i), {
+      target: { value: "External BAC recommendation summary" },
+    });
+    const file = new File(["signed recommendation"], "bac.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(screen.getByLabelText(/Signed BAC recommendation file/i), {
+      target: { files: [file] },
+    });
+
+    const saveButton = screen.getByRole("button", {
+      name: /save bac recommendation/i,
+    });
+    fireEvent.submit(saveButton.closest("form")!);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/bids/bid-1/bac-recommendation",
+      expect.objectContaining({ method: "POST" }),
+    );
+    const requestBody = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+      .body as FormData;
+    expect(requestBody.get("bac_author_name")).toBe("Synthetic BAC Author");
+    expect(requestBody.get("bac_author_role")).toBe("BAC Chairperson");
+    expect(requestBody.get("recommendation_remarks")).toBe(
+      "External BAC recommendation summary",
+    );
+    expect(requestBody.get("file")).toBe(file);
+
+    expect(
+      await screen.findByText(
+        /BAC recommendation recorded for ABC Trading/,
+      ),
+    ).toBeTruthy();
+  });
+
+  it("blocks the award until a signed BAC recommendation is recorded", async () => {
+    mockRef.state.rows.bids[0].status = "recommended";
+    mockRef.state.rows.bid_bac_recommendations = [];
+    mockRef.state.rows.documents = [];
+
+    await renderPage();
+
+    expect(
+      await screen.findByText(/a signed BAC recommendation is not recorded yet/i),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /award winner/i }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /record bac recommendation/i }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/SK-Ledge stores the document but does not verify its legal sufficiency/i),
+    ).toBeTruthy();
+    expect(mockRef.writeContract).not.toHaveBeenCalled();
+  });
+
+  it("shows the separate BAC attribution and uploaded file on a recorded bid", async () => {
+    await renderPage();
+
+    expect(
+      await screen.findByText(/External BAC recommendation on record/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/BAC attribution: Synthetic BAC Author \(BAC Chairperson\)/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Entered\/uploaded in SK-Ledge by the SK Chairperson/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/SK-Ledge stores the entered attribution/),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /Open signed BAC recommendation/i }),
+    ).toBeTruthy();
   });
 });
