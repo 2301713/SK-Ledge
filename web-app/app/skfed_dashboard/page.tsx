@@ -105,7 +105,7 @@ export default function SKFederationDashboard() {
             username: profileData.username,
             full_name: profileData.full_name || profileData.username,
             role_type: profileData.role_type,
-            barangay: profileData.barangay || "City Wide",
+            barangay: profileData.barangay || "Province Wide",
           });
           setIsLoading(false);
         } else {
@@ -325,7 +325,7 @@ export default function SKFederationDashboard() {
           variant="hero"
           eyebrow="SK Federation"
           title="Federation Command"
-          subtitle={`${today} · Monitor constituent performance and city-wide youth budget utilization.`}
+          subtitle={`${today} · Monitor constituent performance and province-wide youth budget utilization.`}
           badge={{
             label: "Official workspace",
             value: "SK Federation",
@@ -343,7 +343,7 @@ export default function SKFederationDashboard() {
             trend="Barangays with SK records"
           />
           <StatCard
-            label="City-Wide Projects"
+            label="Province-Wide Projects"
             value={federationStats.projectCount}
             icon={FolderKanban}
             accent="gold"
